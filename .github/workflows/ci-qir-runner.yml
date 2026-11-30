@@ -16,6 +16,10 @@ env:
   # Pinned version for the uv package manager
   UV_VERSION: "0.12.17"
   UV_FROZEN: 1
+  # Pinned qir-runner revision, built once per workflow run against LLVM 20.1
+  QIR_RUNNER_REV: 7cb5d2faccba59aea08019eb48b20c5d31a4ab57
+  QIR_RUNNER_DIR: ${{ github.workspace }}/qir-runner/bin
+  LLVM_20_PREFIX: /usr/lib/llvm-20
 
 jobs:
   # Check if changes were made to the relevant files.
@@ -69,6 +73,49 @@ jobs:
           name: hugr_qir_binary
           path: target/debug/hugr-qir
 
+  build_qir_runner:
+    name: Build qir-runner binary
+    needs: check-changes
+    if: ${{ needs.check-changes.outputs.has-changes == 'true' }}
+    # Must match the runner image of the test jobs, which load the same LLVM 20 runtime.
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Restore cached qir-runner binary
+        id: cache-qir-runner
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.QIR_RUNNER_DIR }}
+          key: qir-runner-ubuntu-24.04-${{ runner.arch }}-${{ env.QIR_RUNNER_REV }}-llvm20-1-dynamic
+
+      - name: Install LLVM 20 development package
+        if: steps.cache-qir-runner.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm-20-dev
+          "$LLVM_20_PREFIX/bin/llvm-config" --libnames --link-shared
+
+      - name: Build qir-runner with LLVM 20.1
+        if: steps.cache-qir-runner.outputs.cache-hit != 'true'
+        env:
+          LLVM_SYS_201_PREFIX: ${{ env.LLVM_20_PREFIX }}
+        run: |
+          cargo install --locked \
+            --root "$(dirname "$QIR_RUNNER_DIR")" \
+            --git https://github.com/Quantinuum/qir-runner \
+            --rev "$QIR_RUNNER_REV" \
+            --features inkwell/llvm20-1-force-dynamic runner
+
+      - name: Show qir-runner shared library dependencies
+        run: ldd "$QIR_RUNNER_DIR/qir-runner"
+
+      - name: Upload the qir-runner binary to the artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: qir_runner_binary
+          path: ${{ env.QIR_RUNNER_DIR }}/qir-runner
+          if-no-files-found: error
+
   generate-file-list:
     runs-on: ubuntu-latest
     needs: check-changes
@@ -85,12 +132,12 @@ jobs:
           echo "files=$files" >> $GITHUB_OUTPUT
 
   test:
-    needs: [build_binary, check-changes, generate-file-list]
+    needs: [build_binary, build_qir_runner, check-changes, generate-file-list]
     if: ${{ needs.check-changes.outputs.has-changes == 'true' }}
     env:
       UV_PYTHON: ${{ matrix.python-version.py }}
     name: test python ${{ matrix.guppy-file }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     strategy:
       matrix:
@@ -128,17 +175,22 @@ jobs:
       - name: Setup dependencies
         run: uv sync --no-install-project
 
-      - name: Install qir-runner with LLVM 20.1
-        env:
-          LLVM_SYS_201_PREFIX: /usr/lib/llvm-20
+      - name: Download the qir-runner binary
+        uses: actions/download-artifact@v8
+        with:
+          name: qir_runner_binary
+          path: ${{ env.QIR_RUNNER_DIR }}
+
+      - name: Install LLVM 20 runtime for qir-runner
         run: |
           sudo apt-get update
-          sudo apt-get install -y llvm-20-dev
-          "$LLVM_SYS_201_PREFIX/bin/llvm-config" --libnames --link-shared
-          cargo install --locked \
-            --git https://github.com/Quantinuum/qir-runner \
-            --rev 7cb5d2faccba59aea08019eb48b20c5d31a4ab57 \
-            --features inkwell/llvm20-1-force-dynamic runner
+          sudo apt-get install -y --no-install-recommends libllvm20
+          chmod +x "$QIR_RUNNER_DIR/qir-runner"
+          echo "$QIR_RUNNER_DIR" >> "$GITHUB_PATH"
+          if ldd "$QIR_RUNNER_DIR/qir-runner" | grep "not found"; then
+            echo "qir-runner has unresolved shared library dependencies" >&2
+            exit 1
+          fi
 
       - name: run qir-runner
         run: |
