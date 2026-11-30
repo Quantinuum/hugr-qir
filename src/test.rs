@@ -16,6 +16,27 @@ use std::sync::Mutex;
 pub(crate) static LLVM_TEST_LOCK: Mutex<()> = Mutex::new(());
 
 #[test]
+fn compiled_qir_preserves_private_generator_globals() {
+    use crate::inkwell::{context::Context, module::Linkage};
+    use crate::{CompileArgs, GENERATOR_NAME_KEY, GENERATOR_VERSION_KEY};
+
+    let _guard = LLVM_TEST_LOCK.lock().unwrap();
+    let fixture =
+        include_bytes!("../python/tests/resources/guppy_example_hugrs/quantum-simple-1.hugr");
+    let mut hugr = Hugr::load(fixture.as_slice(), None).unwrap();
+    let context = Context::create();
+    let module = CompileArgs::default().compile(&mut hugr, &context).unwrap();
+    module.verify().unwrap();
+
+    for name in [GENERATOR_NAME_KEY, GENERATOR_VERSION_KEY] {
+        let global = module
+            .get_global(name)
+            .unwrap_or_else(|| panic!("compiled QIR is missing {name}"));
+        assert_eq!(global.get_linkage(), Linkage::Private, "{name}");
+    }
+}
+
+#[test]
 fn final_cleanup_removes_dead_instructions_globals_and_declarations() {
     use crate::inkwell::{context::Context, memory_buffer::MemoryBuffer};
     use crate::{cli::CliOptimizationLevel, target::CompileTarget};
