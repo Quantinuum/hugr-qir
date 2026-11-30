@@ -5,7 +5,7 @@
 //! allocations, so use temporary stack storage instead. LLVM's loop unrolling,
 //! SROA, and mem2reg passes can then scalarize statically-addressed arrays.
 
-use anyhow::{Result, anyhow, ensure};
+use anyhow::{Result, anyhow, bail};
 use hugr::{HugrView, Node, std_extensions::collections::static_array::StaticArrayValue};
 use hugr_llvm::{
     emit::EmitFuncContext,
@@ -18,10 +18,9 @@ use hugr_llvm::{
         static_array::{DefaultStaticArrayCodegen, StaticArrayCodegen},
     },
     inkwell::{
-        llvm_sys::core::LLVMIsAGlobalVariable,
         module::Linkage,
         types::BasicTypeEnum,
-        values::{AsValueRef, BasicValue, BasicValueEnum, GlobalValue, IntValue, PointerValue},
+        values::{BasicValue, BasicValueEnum, IntValue, PointerValue},
     },
 };
 
@@ -40,15 +39,15 @@ impl StaticArrayCodegen for QirStaticArrayCodegen {
         value: &StaticArrayValue,
     ) -> Result<BasicValueEnum<'c>> {
         let array = DefaultStaticArrayCodegen.static_array_value(context, value)?;
-        // SAFETY: `LLVMIsAGlobalVariable` returns either null or its argument,
-        // which is a valid value reference owned by the current module.
-        let global = unsafe { LLVMIsAGlobalVariable(array.as_value_ref()) };
-        ensure!(
-            !global.is_null(),
-            "Static-array constant did not produce a global"
-        );
-        // SAFETY: The value was checked to be a global variable above.
-        unsafe { GlobalValue::new(global) }.set_linkage(Linkage::Private);
+        let BasicValueEnum::PointerValue(pointer) = array else {
+            bail!("Static-array constant did not produce a pointer");
+        };
+        let global = context
+            .get_current_module()
+            .get_global(pointer.get_name().to_str()?)
+            .filter(|global| global.as_pointer_value() == pointer)
+            .ok_or_else(|| anyhow!("Static-array constant did not produce a global"))?;
+        global.set_linkage(Linkage::Private);
         Ok(array)
     }
 }
