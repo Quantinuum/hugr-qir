@@ -55,7 +55,7 @@ use crate::lower_ssa_vars::{
     ensure_static_qubit_operands, lower_float_selects_and_phis, lower_qubit_selects_and_phis,
     normalize_block_names,
 };
-use crate::qir::array_codegen::{QirArrayCodegen, QirBorrowArrayCodegen};
+use crate::qir::array_codegen::{QirArrayCodegen, QirBorrowArrayCodegen, QirStaticArrayCodegen};
 use crate::qir::int_ext::IntPowCodegenExtension;
 use crate::qir::random_ext::RandomCodegenExtension;
 use crate::qir::utils_ext::UtilsCodegenExtension;
@@ -124,7 +124,7 @@ impl CompileArgs {
             .add_float_extensions()
             .add_conversion_extensions()
             .add_logic_extensions()
-            .add_default_static_array_extensions()
+            .add_static_array_extensions(QirStaticArrayCodegen)
             .add_array_extensions(QirArrayCodegen)
             .add_borrow_array_extensions(QirBorrowArrayCodegen)
             .add_extension(RotationCodegenExtension::new(QirPreludeCodegen))
@@ -342,9 +342,10 @@ impl CompileArgs {
         ensure_static_qubit_operands(&module)?;
         operations.validate_required()?;
         normalize_block_names(&module);
+        cleanup_module_llvm(&module, &target)?;
+        // Add generator metadata after DCE so its unreferenced globals survive.
         add_generator_metadata(&module, GENERATOR_NAME_KEY, env!("CARGO_PKG_NAME"));
         add_generator_metadata(&module, GENERATOR_VERSION_KEY, &generator_version());
-        cleanup_module_llvm(&module, &target)?;
         Ok(module)
     }
 }
@@ -352,7 +353,7 @@ impl CompileArgs {
 fn cleanup_module_llvm(module: &Module, target: &TargetMachine) -> Result<()> {
     module
         .run_passes(
-            "function(dce),strip-dead-prototypes",
+            "function(dce),globaldce,strip-dead-prototypes",
             target,
             PassBuilderOptions::create(),
         )
