@@ -11,6 +11,7 @@ from .conftest import (
     guppy_example_dict,
     guppy_examples,
     skip_snapshot_checks,
+    wasm_file_for,
 )
 from .hugr_generation import GuppyExample
 
@@ -23,10 +24,8 @@ from .hugr_generation import GuppyExample
 def test_guppy_files(tmp_path: Path, guppy_example: GuppyExample) -> None:
     out_file = tmp_path / "out.ll"
     options = ["-o", str(out_file)]
-    guppy_path = guppy_example.guppy_filepath
-    if "wasm" in guppy_path.stem:
-        wasm_binary_filepath = str(guppy_path.parent / f"{guppy_path.stem}.wasm")
-        options.extend(["--wasm-file", wasm_binary_filepath])
+    if wasm_file := wasm_file_for(guppy_example.guppy_filepath):
+        options.extend(["--wasm-file", str(wasm_file)])
     cli_on_hugr(guppy_example.hugr_filepath, *options)
 
 
@@ -42,9 +41,8 @@ def test_guppy_file_snapshots(
     out_file = tmp_path / "out.ll"
     options = ["-o", str(out_file), "--no-validate-qir", "--validate-hugr"]
     guppy_file = guppy_example.guppy_filepath
-    if "wasm" in guppy_file.stem:
-        wasm_binary_filepath = str(guppy_file.parent / f"{guppy_file.stem}.wasm")
-        options.extend(["--wasm-file", wasm_binary_filepath])
+    if wasm_file := wasm_file_for(guppy_file):
+        options.extend(["--wasm-file", str(wasm_file)])
 
     cli_on_hugr(
         guppy_example.hugr_filepath,
