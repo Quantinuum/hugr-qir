@@ -44,7 +44,8 @@ jobs:
     name: Build HUGR-QIR binary
     needs: check-changes
     if: ${{ needs.check-changes.outputs.has-changes == 'true' }}
-    runs-on: ubuntu-latest
+    # Match the test runner image for compatibility with the shared binary.
+    runs-on: ubuntu-24.04
     env:
       SCCACHE_GHA_ENABLED: "true"
       RUSTC_WRAPPER: "sccache"
@@ -183,8 +184,10 @@ jobs:
 
       - name: Install LLVM 20 runtime for qir-runner
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libllvm20
+          if [[ "$(dpkg-query -W -f='${db:Status-Status}' libllvm20 2>/dev/null)" != "installed" ]]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libllvm20
+          fi
           chmod +x "$QIR_RUNNER_DIR/qir-runner"
           echo "$QIR_RUNNER_DIR" >> "$GITHUB_PATH"
           if ldd "$QIR_RUNNER_DIR/qir-runner" | grep "not found"; then
