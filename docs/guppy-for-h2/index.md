@@ -8,7 +8,8 @@ Due to hardware restrictions, not all Guppy code can be run on H2, but support f
 - Read [Integers](integers.md) before using signed values or large integers.
 - Use [Collections and structs](collections-and-structs.md) when you need the current rules around arrays, tuples, and structs.
 - See [Result recording](result-recording.md) for scalar and array result encodings.
-- Browse [Guppy feature examples](guppy-features/index.md) for paired supported examples and unsupported counterexamples from the repository.
+- See [WebAssembly (Wasm)](wasm.md) to call Wasm exports from a Guppy program.
+- Explore [Guppy examples](../examples/index.md) for complete circuits, language features, and runtime features.
 
 ```{toctree}
 :maxdepth: 1
@@ -17,5 +18,6 @@ support-matrix
 integers
 collections-and-structs
 result-recording
-guppy-features/index
+wasm
+../examples/index
 ```

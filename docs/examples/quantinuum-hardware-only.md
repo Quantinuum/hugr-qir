@@ -1,8 +1,7 @@
-# Quantinuum Hardware Examples
+(quantinuum-hardware-examples)=
+# Randomness and shot-dependent computation
 
-These examples exercise Guppy features that are specifically aimed at Quantinuum hardware-oriented workflows.
-
-The RNG and shot-dependent functions used here are only available on Quantinuum hardware targets, so these examples are not intended as portable Guppy programs for arbitrary QIR backends. Note that not all RNG methods are currently supported; see [Support matrix](../guppy-for-h2/support-matrix.md).
+These examples use hardware and pseudorandom number generators, the current shot number, and runtime integer arithmetic. See the [Support matrix](../guppy-for-h2/support-matrix.md) for supported RNG operations.
 
 ## 30-qubit mirror circuit
 

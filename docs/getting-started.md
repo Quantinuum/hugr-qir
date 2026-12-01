@@ -69,4 +69,4 @@ hugr-qir program.hugr -f llvm-ir
 
 ## Examples
 
-See the working examples in [Examples](examples/index.md).
+See [Guppy examples](examples/index.md) for working programs.

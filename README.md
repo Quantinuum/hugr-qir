@@ -13,11 +13,11 @@ A tool for converting Hierarchical Unified Graph Representation (HUGR, pronounce
 Project documentation lives in [docs/](docs/) and can be viewed online [here](https://quantinuum.github.io/hugr-qir/).
 
 - Getting started: [docs/getting-started.md](docs/getting-started.md)
-- Examples: [docs/examples/index.md](docs/examples/index.md)
+- Guppy examples: [docs/examples/index.md](docs/examples/index.md)
 - Guppylang support: [docs/guppy-for-h2/index.md](docs/guppy-for-h2/index.md)
 - Python API: [docs/python-api.md](docs/python-api.md)
 - CLI: [docs/cli.md](docs/cli.md)
-- WASM support: [docs/wasm.md](docs/wasm.md)
+- WASM support: [docs/guppy-for-h2/wasm.md](docs/guppy-for-h2/wasm.md)
 - Development: [docs/development.md](docs/development.md)
 
 To build the documentation locally:
