@@ -4,7 +4,7 @@ Guppy programs can call functions exported by a Wasm module, for example to deco
 
 ## Declare the Guppy bindings
 
-Decorate the class with `@wasm_module` and explicitly select `wasm_platform=WasmPlatform.H2`. Decorate each bound function with `@wasm` and match its parameter and result counts to the exported function. Each Wasm parameter and the optional single result must be `i32`. Use `None` for a function with no result.
+Decorate the class with `@wasm_module` and explicitly select `wasm_platform=WasmPlatform.H2`. Decorate each bound function with `@wasm` and match its parameter and result counts to the exported function. Each Wasm parameter and the optional single result must be `i32`. Annotate those values as `int` in Guppy. Use `None` for a function with no result.
 
 Construct the decorated class with `MyWasm(nat(1))` to create the single supported Wasm context. Call its methods from the Guppy program and call `discard()` when finished. `guppylang.std.qsystem.spawn_wasm_contexts` is unsupported.
 
@@ -50,7 +50,7 @@ The surface-code example measures syndromes on four ancilla qubits at a time and
 
 ```{literalinclude} ../../guppy_examples/wasm/surface_code.py
 :language: python
-:start-at: wasm_file_path =
+:start-at: @wasm_module
 :end-at: def reset_pfu(self)
 ```
 

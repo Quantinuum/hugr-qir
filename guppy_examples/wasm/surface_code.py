@@ -1,4 +1,3 @@
-from pathlib import Path
 from typing import no_type_check
 
 from guppylang import guppy
@@ -17,10 +16,8 @@ from guppylang.std.quantum import (
 from guppylang_internals.decorator import wasm, wasm_module
 from guppylang_internals.std._internal.wasm import WasmPlatform
 
-wasm_file_path = Path(__file__).resolve().with_suffix(".wasm")
 
-
-@wasm_module(wasm_file_path, wasm_platform=WasmPlatform.H2)
+@wasm_module("surface_code.wasm", wasm_platform=WasmPlatform.H2)
 @no_type_check
 class Decoder913:
     @wasm
