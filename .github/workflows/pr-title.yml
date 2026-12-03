@@ -1,0 +1,24 @@
+name: Check Conventional Commits format
+
+on:
+  pull_request_target:
+    branches:
+      - main
+    types:
+      - opened
+      - reopened
+      - edited
+      - synchronize
+      - labeled
+      - unlabeled
+  merge_group:
+    types: [checks_requested]
+
+permissions: {}
+
+jobs:
+  check-title:
+    name: check-title
+    uses: quantinuum/hugrverse-actions/.github/workflows/pr-title.yml@main
+    secrets:
+      GITHUB_PAT: ${{ secrets.HUGRBOT_PAT }}
