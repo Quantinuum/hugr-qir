@@ -258,6 +258,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "capnp"
+version = "0.28.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d9952f6bc2f7bd6b3d8b09240ec4cb3bd4702e170768d94b621e0ab89c78499"
+dependencies = [
+ "embedded-io",
+]
+
+[[package]]
 name = "cc"
 version = "1.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -851,14 +860,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c9356095b4b41197bba32173600e1582792cda618f65d12f68e2e77d273413c5"
 
 [[package]]
+name = "html-escape"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d45ed4d99334da2a2f221504e8ffc8ad09baf2a452b154465a976bfde697b004"
+
+[[package]]
 name = "hugr"
 version = "0.30.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "12cda643566bf325b7ed21e9a762bc6cf80c03216de61060ec0514f61c254b34"
 dependencies = [
- "hugr-core",
- "hugr-llvm",
- "hugr-model",
+ "hugr-core 0.30.3",
+ "hugr-llvm 0.30.3",
+ "hugr-model 0.30.3",
 ]
 
 [[package]]
@@ -895,8 +910,8 @@ dependencies = [
  "derive_more 2.1.1",
  "downcast-rs",
  "enum_dispatch",
- "html-escape",
- "hugr-model",
+ "html-escape 0.2.15",
+ "hugr-model 0.30.3",
  "indexmap 2.14.0",
  "itertools 0.15.0",
  "ordered-float",
@@ -922,6 +937,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "hugr-core"
+version = "0.31.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e1272c5344f3a56b19fa9a017e1d134cad154721045dedd7156ff04b11f4c4a"
+dependencies = [
+ "base64 0.23.1",
+ "delegate",
+ "derive_more 2.1.1",
+ "downcast-rs",
+ "enum_dispatch",
+ "html-escape 0.3.1",
+ "hugr-model 0.31.1",
+ "indexmap 2.14.0",
+ "itertools 0.15.0",
+ "ordered-float",
+ "pastey",
+ "petgraph",
+ "portgraph",
+ "regex",
+ "rustc-hash",
+ "schemars 1.2.2",
+ "semver",
+ "serde",
+ "serde_json",
+ "serde_with",
+ "smallvec",
+ "smol_str",
+ "static_assertions",
+ "strum",
+ "thiserror 2.0.20",
+ "tracing",
+ "typetag",
+]
+
+[[package]]
 name = "hugr-llvm"
 version = "0.30.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -931,14 +981,31 @@ dependencies = [
  "cc",
  "delegate",
  "derive_more 2.1.1",
- "hugr-core",
+ "hugr-core 0.30.3",
+ "inkwell",
+ "itertools 0.15.0",
+ "petgraph",
+ "strum",
+]
+
+[[package]]
+name = "hugr-llvm"
+version = "0.31.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6851978bd40781d3702064462d4869714cf1ef701d4b3805d9f0537febe8d23e"
+dependencies = [
+ "anyhow",
+ "cc",
+ "delegate",
+ "derive_more 2.1.1",
+ "hugr-core 0.31.1",
  "inkwell",
  "insta",
  "itertools 0.15.0",
  "petgraph",
  "portgraph",
  "rand 0.10.2",
- "rstest 0.27.0",
+ "rstest",
  "strum",
 ]
 
@@ -950,7 +1017,29 @@ checksum = "1b60176a5fc54c266a752df5a800c06788b562634a6bc57406f5df372aea45a6"
 dependencies = [
  "base64 0.23.1",
  "bumpalo",
- "capnp",
+ "capnp 0.27.1",
+ "derive_more 2.1.1",
+ "indexmap 2.14.0",
+ "itertools 0.15.0",
+ "ordered-float",
+ "pest",
+ "pest_derive",
+ "pretty",
+ "rustc-hash",
+ "semver",
+ "smol_str",
+ "thiserror 2.0.20",
+]
+
+[[package]]
+name = "hugr-model"
+version = "0.31.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d54e6b21d867f165a32ef2fb5c0de9f719e7083ae015fe232ae37c6a303e380"
+dependencies = [
+ "base64 0.23.1",
+ "bumpalo",
+ "capnp 0.28.3",
  "derive_more 2.1.1",
  "indexmap 2.14.0",
  "itertools 0.15.0",
@@ -974,13 +1063,13 @@ dependencies = [
  "clio",
  "hugr",
  "hugr-cli",
- "hugr-core",
- "hugr-llvm",
+ "hugr-core 0.30.3",
+ "hugr-llvm 0.31.1",
  "insta",
  "itertools 0.15.0",
  "lazy_static",
  "pyo3",
- "rstest 0.28.0",
+ "rstest",
  "serde",
  "strum",
  "tket",
@@ -1729,42 +1818,13 @@ dependencies = [
 
 [[package]]
 name = "rstest"
-version = "0.27.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "948203e6d13b83e51a90d7cf236dd58a0065f23f4b902f00f306e7eb2bd09b9c"
-dependencies = [
- "futures-timer",
- "futures-util",
- "rstest_macros 0.27.0",
-]
-
-[[package]]
-name = "rstest"
 version = "0.28.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b376e512f30a7686a8dbc6aeaace99b3ade1c26c1c63473473a817ade226dafc"
 dependencies = [
  "futures-timer",
  "futures-util",
- "rstest_macros 0.28.0",
-]
-
-[[package]]
-name = "rstest_macros"
-version = "0.27.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a8d92eaf7b6e51e12471d71ddc72608e7151573de44099aacfbb1128177c0da4"
-dependencies = [
- "cfg-if",
- "glob",
- "proc-macro-crate",
- "proc-macro2",
- "quote",
- "regex",
- "relative-path",
- "rustc_version",
- "syn 2.0.119",
- "unicode-ident",
+ "rstest_macros",
 ]
 
 [[package]]
@@ -2244,7 +2304,7 @@ dependencies = [
  "derive_more 2.1.1",
  "fxhash",
  "hugr",
- "hugr-core",
+ "hugr-core 0.30.3",
  "indexmap 2.14.0",
  "itertools 0.15.0",
  "lazy_static",
@@ -2293,7 +2353,7 @@ dependencies = [
  "derive_more 2.1.1",
  "hugr",
  "hugr-cli",
- "hugr-core",
+ "hugr-core 0.30.3",
  "indexmap 2.14.0",
  "itertools 0.15.0",
  "lazy_static",
