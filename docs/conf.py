@@ -26,11 +26,15 @@ extensions = [
     "sphinx.ext.napoleon",
     "sphinx.ext.viewcode",
     "sphinx_copybutton",
+    "sphinx_design",
     "myst_parser",
     "sphinx_autodoc_typehints",
     "sphinx_click",
     "sphinx_reredirects",
 ]
+
+# Parse colon-fenced sphinx_design directives such as tab-set and tab-item.
+myst_enable_extensions = ["colon_fence"]
 
 # Keep published URLs working when pages move.
 redirects = {
