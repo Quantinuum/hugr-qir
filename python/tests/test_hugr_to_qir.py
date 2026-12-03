@@ -17,9 +17,8 @@ from .conftest import (
     guppy_example_dict,
     guppy_examples,
     skip_snapshot_checks,
-    wasm_file_for,
 )
-from .hugr_generation import GuppyExample
+from .hugr_generation import GuppyExample, wasm_file_for
 
 
 @pytest.mark.parametrize(

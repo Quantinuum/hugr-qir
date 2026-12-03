@@ -5,15 +5,18 @@ import pytest
 from click.testing import CliRunner
 from hugr_qir.cli import hugr_qir
 
-from tests.hugr_generation import GuppyExample, generate_guppy_example_dict
+from tests.hugr_generation import (
+    GUPPY_EXAMPLES_DIR,
+    GUPPY_EXAMPLES_DIR_WASM,
+    GuppyExample,
+    generate_guppy_example_dict,
+)
 
 TEST_VERSION_OVERRIDE = "X.Y.Z"
 os.environ["HUGR_QIR_VERSION_TEST_OVERRIDE"] = "true"
 
-GUPPY_EXAMPLES_DIR = Path(__file__).parent / "../../guppy_examples"
 GUPPY_EXAMPLES_DIR_GENERAL = GUPPY_EXAMPLES_DIR / "general"
 GUPPY_EXAMPLES_DIR_QHO = GUPPY_EXAMPLES_DIR / "quantinuum-hardware-only"
-GUPPY_EXAMPLES_DIR_WASM = GUPPY_EXAMPLES_DIR / "wasm"
 TEST_DIR = Path(__file__).parent
 SNAPSHOT_DIR = TEST_DIR / "snapshots"
 
@@ -44,12 +47,6 @@ def get_guppy_files() -> list[Path]:
         )
         for path in directory.glob("*.py")
     ]
-
-
-def wasm_file_for(guppy_file: Path) -> Path | None:
-    if guppy_file.parent == GUPPY_EXAMPLES_DIR_WASM:
-        return guppy_file.with_suffix(".wasm")
-    return None
 
 
 def cli_on_hugr(hugr_file: Path, *args: str) -> None:
