@@ -17,7 +17,7 @@ Project documentation lives in [docs/](docs/) and can be viewed online [here](ht
 - Guppylang support: [docs/guppy-for-h2/index.md](docs/guppy-for-h2/index.md)
 - Python API: [docs/python-api.md](docs/python-api.md)
 - CLI: [docs/cli.md](docs/cli.md)
-- WASM support: [docs/guppy-for-h2/wasm.md](docs/guppy-for-h2/wasm.md)
+- Wasm support: [docs/guppy-for-h2/wasm.md](docs/guppy-for-h2/wasm.md)
 - Development: [docs/development.md](docs/development.md)
 
 To build the documentation locally:

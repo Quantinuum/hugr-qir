@@ -1,6 +1,6 @@
 (examples)=
 (guppy-feature-examples)=
-# Guppy examples
+# Guppy Examples
 
 Explore complete circuits and smaller examples of Guppy features on H2. Feature pages include expected compilation errors for unsupported patterns where applicable. See [Integers](../guppy-for-h2/integers.md) for restrictions that can affect results even when a program compiles.
 
@@ -31,6 +31,5 @@ toric-code
 :maxdepth: 1
 
 quantinuum-hardware-only
+../guppy-for-h2/wasm
 ```
-
-See {ref}`the WebAssembly examples <wasm-examples>` to call Wasm exports and decode a surface-code syndrome.

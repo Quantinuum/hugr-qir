@@ -6,9 +6,9 @@ Guppy programs can call functions exported by a Wasm module, for example to deco
 
 Decorate the class with `@wasm_module` and explicitly select `wasm_platform=WasmPlatform.H2`. Decorate each bound function with `@wasm` and match its parameter and result counts to the exported function. Each Wasm parameter and the optional single result must be `i32`. Annotate those values as `int` in Guppy. Use `None` for a function with no result.
 
-Construct the decorated class with `MyWasm(nat(1))` to create the single supported Wasm context. Call its methods from the Guppy program and call `discard()` when finished. `guppylang.std.qsystem.spawn_wasm_contexts` is unsupported.
+Construct the decorated class with `MyWasm(nat(1))` to create the single supported Wasm context. Call its methods from the Guppy program and call `discard()` when finished. `guppylang.std.qsystem.wasm.spawn_wasm_contexts` is unsupported.
 
-The compiler validates the export and its signature when a program references the function. Unused exports may have other signatures. A missing export error identifies the lookup target and includes the Wasm filename when available.
+Guppy validates each declared `@wasm` binding when it defines the module class. Omit unsupported exports from the class, even if your program never calls them. When lowering HUGR to QIR, `hugr-qir` validates the exports and signatures referenced by the program. A missing export error identifies the lookup target and includes the Wasm filename when available.
 
 ## Compile to QIR
 
@@ -36,7 +36,7 @@ hugr-qir input.hugr --wasm-file module.wasm --output-format bitcode -o out.bc
 
 ### Calling exported functions
 
-This example calls two arithmetic functions exported by `wasm-quantum-1.wasm` and records their sum alongside a qubit measurement. {download}`Wasm module <../../guppy_examples/wasm/wasm-quantum-1.wasm>`
+This example calls two arithmetic functions exported by `wasm-quantum-1.wasm` and records their sum alongside a qubit measurement. {download}`Guppy source <../../guppy_examples/wasm/wasm-quantum-1.py>` · {download}`Wasm module <../../guppy_examples/wasm/wasm-quantum-1.wasm>`
 
 ```{literalinclude} ../../guppy_examples/wasm/wasm-quantum-1.py
 :language: python
@@ -68,7 +68,7 @@ The surface-code example measures syndromes on four ancilla qubits at a time and
 :pyobject: pfu_to_readout
 ```
 
-The entry point creates one decoder context, passes two packed four-bit X syndromes to `set_pfu_value` and `update_pfu`, then unpacks the low nine bits returned by `get_pfu`. It applies the correction, records the data-qubit measurements, and resets and discards the decoder context.
+The entry point creates one decoder context and passes the first packed four-bit X syndrome to `set_pfu_value`. It XORs that syndrome with the second round's syndrome and calls `update_pfu` only if the result is nonzero. Skipping the update for an unchanged syndrome preserves the stored correction. The entry point unpacks the low nine bits returned by `get_pfu`, applies the corresponding Z corrections, records the data-qubit measurements, and resets and discards the decoder context.
 
 ```{literalinclude} ../../guppy_examples/wasm/surface_code.py
 :language: python

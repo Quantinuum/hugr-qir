@@ -18,6 +18,5 @@ support-matrix
 integers
 collections-and-structs
 result-recording
-wasm
 ../examples/index
 ```
