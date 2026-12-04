@@ -36,6 +36,8 @@ installed into the test environment. Then open
 
 You can install from pypi via `pip install hugr-qir`.
 
+Or install it as part of the quantinuum-nexus package via `pip install quantinuum-nexus~=26.2`.
+
 ## Usage
 
 ### Python

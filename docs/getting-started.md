@@ -1,5 +1,11 @@
 # Getting Started
 
+`hugr-qir` converts [HUGR](https://github.com/Quantinuum/hugr) packages into [QIR](https://github.com/qir-alliance/qir-spec), with both a Python interface and a CLI.
+
+The primary goal of `hugr-qir` is to let users write programs in [Guppy](https://docs.quantinuum.com/guppy/), compile them through HUGR, and target backends that accept QIR as input.
+
+In particular, this package is useful for targeting Quantinuum's System Model H2 from Guppy code.
+
 ## Installation
 
 Install from PyPI:
@@ -7,6 +13,8 @@ Install from PyPI:
 ```bash
 pip install hugr-qir
 ```
+
+Or install it as part of the quantinuum-nexus package via `pip install quantinuum-nexus~=26.2`.
 
 ## Python
 
