@@ -172,8 +172,8 @@ the [integers guide](language_guide/integers.md). Floating-point calculations
 that depend on runtime values and floating-point output are not supported, but
 constant floating-point values can be used as gate parameters.
 
-Random number generator (RNG) and shot functions for Quantinuum hardware are
-target-specific. The [support matrix](language_guide/support-matrix.md) lists
+The random number generator (RNG) module is only partially supported
+on H2. The [support matrix](language_guide/support-matrix.md) lists
 which are supported. For example, generating a bounded random integer is
 supported, but advancing the RNG is not:
 
