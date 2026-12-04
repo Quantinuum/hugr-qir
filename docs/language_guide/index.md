@@ -1,6 +1,6 @@
 # Guppy for System Model H2
 
-The current focus of `hugr-qir` is to let Guppy programs target Quantinuum's System Model H2. At a high level, `hugr-qir` takes a HUGR package, runs a Rust lowering pipeline, and emits QIR as LLVM IR or bitcode.
+The current focus of `hugr-qir` is to let Guppy programs target Quantinuum's System Model H2. At a high level, `hugr-qir` takes a HUGR package and converts it to H2 compatible QIR when possible.
 
 Due to hardware restrictions, not all Guppy code can be run on H2, but support for most features is available. This section summarizes the current limitations to keep in mind when writing programs for H2 targets.
 
