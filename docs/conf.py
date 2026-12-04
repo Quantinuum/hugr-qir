@@ -34,6 +34,9 @@ extensions = [
 
 # Keep published URLs working when pages move.
 redirects = {
+    "wasm": "guppy-for-h2/wasm.html",
+    "examples/wasm": "../guppy-for-h2/wasm.html#wasm-examples",
+    "guppy-for-h2/guppy-features/index": "../../examples/index.html",
     "guppy-for-h-series/index": "../guppy-for-h2/index.html",
     "guppy-for-h-series/support-matrix": "../guppy-for-h2/support-matrix.html",
     "guppy-for-h-series/integers": "../guppy-for-h2/integers.html",
@@ -41,9 +44,7 @@ redirects = {
         "../guppy-for-h2/collections-and-structs.html"
     ),
     "guppy-for-h-series/result-recording": "../guppy-for-h2/result-recording.html",
-    "guppy-for-h-series/guppy-features/index": (
-        "../../guppy-for-h2/guppy-features/index.html"
-    ),
+    "guppy-for-h-series/guppy-features/index": "../../examples/index.html",
     "guppy-for-h-series/guppy-features/arrays": (
         "../../guppy-for-h2/guppy-features/arrays.html"
     ),

@@ -35,6 +35,7 @@ systems with `hugr-qir`.
 | `exit` and `panic`                                                 | ❌      | Early exit is unsupported on H2                                                                              |
 | RNG: `shuffle`                                                     | ❌      | Its array accesses cannot be made static                                                                     |
 | RNG: `random(_clifford)_angle`, `random_float`                     | ❌      | Dynamic floating-point values are unsupported on H2                                                          |
+| WebAssembly (`@wasm_module` / `@wasm`)                              | *️⃣       | Supports one context. Bound functions accept `i32` parameters and return at most one `i32`. See [WebAssembly (Wasm) on H2](wasm.md). |
 
 ## Data types
 

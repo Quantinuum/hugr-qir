@@ -28,10 +28,22 @@ def load_py_module_from_path(module_name: str, file_path: str) -> ModuleType:
     return module
 
 
+GUPPY_EXAMPLES_DIR = Path(__file__).parent / "../../guppy_examples"
+GUPPY_EXAMPLES_DIR_WASM = GUPPY_EXAMPLES_DIR / "wasm"
 GUPPY_EXAMPLE_HASHES = (
     Path(__file__).parent / "resources/guppy_example_hugrs/hashes.json"
 )
 THIS_FILE = Path(__file__)
+
+
+def wasm_file_for(guppy_file: Path) -> Path | None:
+    wasm_file = guppy_file.with_suffix(".wasm")
+    if (
+        guppy_file.parent.resolve() == GUPPY_EXAMPLES_DIR_WASM.resolve()
+        or wasm_file.is_file()
+    ):
+        return wasm_file
+    return None
 
 
 def guppy_to_hugr_binary(guppy_file: Path) -> bytes:
@@ -80,7 +92,7 @@ def generate_guppy_example_dict(guppy_files: list[Path]) -> dict[str, GuppyExamp
       - The hash file doesn't exist
       - The guppylang or hugr versions in the hashfile are different
         from the current ones
-      - The hash of the guppy example file has changed
+      - The contents of the Guppy example or its companion Wasm file have changed
 
     :param guppy_files: list of paths to the guppy example files
     :return: Dictionary of guppy file stems to GuppyExample objects
@@ -106,6 +118,10 @@ def generate_guppy_example_dict(guppy_files: list[Path]) -> dict[str, GuppyExamp
         )
         saved_hash = hashes.get(file_stem, "")
         new_hash = get_file_hash(guppy_file)
+        if wasm_file := wasm_file_for(guppy_file):
+            new_hash = hashlib.sha256(
+                (new_hash + get_file_hash(wasm_file)).encode()
+            ).hexdigest()
         if new_hash == saved_hash:
             example_dict[file_stem] = GuppyExample(
                 guppy_file, hugr_file_path, hugr_file_path.open("rb").read()

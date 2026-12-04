@@ -18,7 +18,7 @@ from .conftest import (
     guppy_examples,
     skip_snapshot_checks,
 )
-from .hugr_generation import GuppyExample
+from .hugr_generation import GuppyExample, wasm_file_for
 
 
 @pytest.mark.parametrize(
@@ -27,12 +27,10 @@ from .hugr_generation import GuppyExample
     ids=[str(guppy_example.guppy_filepath.stem) for guppy_example in guppy_examples],
 )
 def test_guppy_files(guppy_example: GuppyExample) -> None:
-    guppy_file = guppy_example.guppy_filepath
-    hugr = guppy_example.hugr_binary
-    wasm_binary_filepath = None
-    if "wasm" in guppy_file.stem:
-        wasm_binary_filepath = guppy_file.parent / f"{guppy_file.stem}.wasm"
-    hugr_to_qir(hugr, wasm_file=wasm_binary_filepath)
+    hugr_to_qir(
+        guppy_example.hugr_binary,
+        wasm_file=wasm_file_for(guppy_example.guppy_filepath),
+    )
 
 
 def test_max_loop_unroll_default() -> None:
@@ -61,14 +59,11 @@ def test_guppy_file_snapshots(guppy_example: GuppyExample, snapshot: Snapshot) -
     snapshot.snapshot_dir = SNAPSHOT_DIR
     hugr = guppy_example.hugr_binary
     guppy_file = guppy_example.guppy_filepath
-    wasm_binary_filepath = None
-    if "wasm" in guppy_file.stem:
-        wasm_binary_filepath = guppy_file.parent / f"{guppy_file.stem}.wasm"
     qir = hugr_to_qir(
         hugr,
         validate_qir=False,
         output_format=OutputFormat.LLVM_IR,
-        wasm_file=wasm_binary_filepath,
+        wasm_file=wasm_file_for(guppy_file),
     )
     if not skip_snapshot_checks:
         snapshot.assert_match(

@@ -56,4 +56,4 @@ just docs
 - CLI: `src/cli.rs`
 - Python wrapper: `python/hugr_qir/hugr_to_qir.py`
 - Wasm lowering: `src/qir/wasm_ext.rs`
-- Examples in the docs: [Examples](examples/index.md)
+- Examples in the docs: [Guppy examples](examples/index.md)

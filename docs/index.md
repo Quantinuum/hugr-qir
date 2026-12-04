@@ -17,10 +17,8 @@ Start with [Getting Started](getting-started.md) if you are new to the project.
 
 getting-started
 guppy-for-h2/index
-examples/index
 python-api
 cli
-wasm
 development
 architecture
 ```

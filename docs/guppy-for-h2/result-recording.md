@@ -1,5 +1,7 @@
 # Result Recording
 
+Use {py:func}`~hugr_qir.h2_helpers.results.backendresult_to_qsysresult` to decode H2 output tags in backend results.
+
 Guppy's `output` function supports booleans, signed and unsigned integers (`int`
 and `nat`), and fixed-size arrays of these values on H2. Floating-point
 output is unsupported. See [Integers](integers.md) for restrictions on integer
