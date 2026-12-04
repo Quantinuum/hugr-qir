@@ -16,9 +16,10 @@ if the compiler cannot eliminate the resulting panic path. For example,
 An unsigned `nat` exponent needs no negativity check.
 
 ```{warning}
-HUGR can fold powers with a constant base and a constant exponent greater than
-`2**32 - 1` incorrectly before LLVM lowering. Avoid such expressions. The issue
-is tracked in [hugr#3370](https://github.com/Quantinuum/hugr/issues/3370).
+With `hugr-core` 0.31.1 and earlier, constant folding can produce incorrect
+results for powers with a constant base and a constant exponent greater than
+`2**32 - 1`. Avoid these expressions on affected versions. See
+[hugr#3370](https://github.com/Quantinuum/hugr/issues/3370).
 ```
 
 For a runtime exponent, the compiler can emit arithmetic and selection
@@ -38,9 +39,9 @@ obtained from a measurement, random-number operation, or other runtime
 computation will fail to compile. Division or modulo by zero will fail at compile time.
 
 ```{warning}
-Currently, negative divisors can compile but produce incorrect results due to an
-upstream Guppy bug. Avoid negative divisors in both division and modulo operations,
-even when they are compile-time constants. This issue is tracked in
+With `guppylang` 1.2.4 and earlier, division and modulo with a negative
+divisor can produce incorrect results, even when the divisor is a compile-time
+constant. Avoid negative divisors on affected versions. See
 [guppylang#2316](https://github.com/Quantinuum/guppylang/issues/2316).
 ```
 
