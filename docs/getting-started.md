@@ -27,7 +27,91 @@ This example shows the full flow:
 4. submit QIR via qnexus to the device
 5. download results and convert it to a qsys result via `backendresult_to_qsysresult`
 
-`hugr_to_qir` accepts either a `hugr.package.Package` or serialized HUGR bytes. In this example, `qir` is a string containing LLVM IR.
+`hugr_to_qir` accepts either a `hugr.package.Package` or serialized HUGR bytes.
+This example requests QIR bitcode as bytes.
+
+## Guppy and pytket side by side
+
+Guppy and pytket can express the same circuit, but they use different
+abstraction levels. Guppy programs are compiled through HUGR, while pytket
+builds a circuit object directly:
+
+::::{tab-set}
+:::{tab-item} Guppy
+```python
+from guppylang import guppy, qubit
+from guppylang.std.builtins import control, output
+from guppylang.std.quantum import h, measure, x
+
+@guppy
+def main() -> None:
+    q0 = qubit()
+    q1 = qubit()
+    h(q0)
+    with control(q0):
+        x(q1)
+    output("q0", measure(q0).read())
+    output("q1", measure(q1).read())
+```
+:::
+:::{tab-item} pytket
+```python
+from pytket import Circuit
+
+circuit = Circuit(2)
+circuit.H(0)
+circuit.CX(0, 1)
+circuit.measure_all()
+```
+:::
+::::
+
+Both prepare and measure a Bell state. The pytket circuit can be submitted
+through a pytket backend; the Guppy program can be compiled to HUGR and then
+converted to QIR.
+
+## Repeat until success: Guppy and H2 QIR
+
+A measurement-controlled retry loop can be expressed directly in Guppy, for
+example when targeting Helios. H2 QIR cannot contain an unbounded loop, so
+`hugr-qir` needs a fixed retry budget and a loop it can fully expand. These
+two examples use the same retry body:
+
+::::{tab-set}
+:::{tab-item} Guppy: unbounded retry
+```{literalinclude} ../guppy_examples/repeat-until-success/unsupported/rus-unbounded.py
+:language: python
+```
+:::
+:::{tab-item} Guppy for H2 QIR: bounded retry
+```{literalinclude} ../guppy_examples/repeat-until-success/supported/bounded-rus.py
+:language: python
+```
+:::
+::::
+
+The bounded version expands `N = 10` retry steps at compile time. Each step
+checks the previous success flag at runtime, so no further attempts are made
+after success. It records `attempts`, `success`, and the final measured `q`
+even when all attempts fail. Unlike the unbounded version, it can report
+`success = False`.
+
+To compile the bounded example from the repository root and write LLVM IR:
+
+```python
+from pathlib import Path
+from runpy import run_path
+
+from hugr_qir.hugr_to_qir import to_qir_str
+
+example = run_path("guppy_examples/repeat-until-success/supported/bounded-rus.py")
+qir = to_qir_str(example["main"].compile())
+Path("bounded-rus.ll").write_text(qir, encoding="utf-8")
+```
+
+For another bounded implementation that reuses its ancillas, see
+[Repeat-Until-Success](examples/bounded-rus.md). For H2 control-flow limits,
+see [Control Flow and Recursion](language-guide/guppy-features/control-flow-and-recursion.md).
 
 ## CLI
 

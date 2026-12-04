@@ -16,11 +16,11 @@ Start with [Getting Started](getting-started.md) if you are new to the project.
 :maxdepth: 2
 
 getting-started
-guppy-for-h2/index
+migration-helios-to-h2
+language-guide/index
 python-api
 cli
 development
-architecture
 ```
 
 ```{toctree}
