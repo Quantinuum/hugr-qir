@@ -111,7 +111,7 @@ Path("bounded-rus.ll").write_text(qir, encoding="utf-8")
 
 For another bounded implementation that reuses its ancillas, see
 [Repeat-Until-Success](examples/bounded-rus.md). For H2 control-flow limits,
-see [Control Flow and Recursion](language_guide/guppy-features/control-flow-and-recursion.md).
+see [Control Flow and Recursion](language-guide/guppy-features/control-flow-and-recursion.md).
 
 ## CLI
 

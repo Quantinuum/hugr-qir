@@ -10,7 +10,7 @@ explain these requirements and show ways to adapt existing code. The tabs
 compare examples that `hugr-qir` accepts and rejects.
 
 [Getting Started](getting-started.md) covers installation and submission. The
-[support matrix](language_guide/support-matrix.md) lists supported features.
+[support matrix](language-guide/support-matrix.md) lists supported features.
 
 ## 1. Bounded retries and loops
 
@@ -71,7 +71,7 @@ shows this pattern.
 
 Runtime `exit` and `panic` are not supported. For a recoverable early exit,
 a program can record a status value and continue to a shared output point.
-[Control flow and recursion](language_guide/guppy-features/control-flow-and-recursion.md)
+[Control flow and recursion](language-guide/guppy-features/control-flow-and-recursion.md)
 describes recursion and loop expansion limits.
 
 ## 2. Identifiable qubits
@@ -101,7 +101,7 @@ choose between two known qubits.
 
 Fixed-size arrays can also be iterated over and passed to functions when the
 compiler can identify each qubit access. The
-[arrays guide](language_guide/guppy-features/arrays.md) has more details.
+[arrays guide](language-guide/guppy-features/arrays.md) has more details.
 
 Collections follow the same principle. Fixed sequences of operations on `Stack`
 and `Queue` can be simplified during compilation, but their
@@ -142,7 +142,7 @@ attempts.
 
 A program must record at least one scalar value or array element and retain at
 least one quantum measurement after optimization. The
-[result recording guide](language_guide/result-recording.md) covers tag rules,
+[result recording guide](language-guide/result-recording.md) covers tag rules,
 array output, and the supported `bool`, `int`, and `nat` values.
 
 ## 4. Arithmetic and hardware-specific operations
@@ -168,12 +168,12 @@ shot.
 ::::::
 
 Signed exponents and integer overflow also have restrictions, described in
-the [integers guide](language_guide/integers.md). Floating-point calculations
+the [integers guide](language-guide/integers.md). Floating-point calculations
 that depend on runtime values and floating-point output are not supported, but
 constant floating-point values can be used as gate parameters.
 
 The random number generator (RNG) module is only partially supported
-on H2. The [support matrix](language_guide/support-matrix.md) lists
+on H2. The [support matrix](language-guide/support-matrix.md) lists
 which are supported. For example, generating a bounded random integer is
 supported, but advancing the RNG is not:
 

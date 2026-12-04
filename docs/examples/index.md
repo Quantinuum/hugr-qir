@@ -2,7 +2,7 @@
 (guppy-feature-examples)=
 # Guppy Examples
 
-Explore complete circuits and smaller examples of Guppy features on H2. Feature pages include expected compilation errors for unsupported patterns where applicable. See [Integers](../language_guide/integers.md) for restrictions that can affect results even when a program compiles.
+Explore complete circuits and smaller examples of Guppy features on H2. Feature pages include expected compilation errors for unsupported patterns where applicable. See [Integers](../language-guide/integers.md) for restrictions that can affect results even when a program compiles.
 
 ## Circuits and protocols
 
@@ -11,7 +11,7 @@ Explore complete circuits and smaller examples of Guppy features on H2. Feature 
 
 bounded-rus
 toric-code
-../language_guide/guppy-features/quantum-operations
+../language-guide/guppy-features/quantum-operations
 ```
 
 ## Language features
@@ -19,10 +19,10 @@ toric-code
 ```{toctree}
 :maxdepth: 1
 
-../language_guide/guppy-features/arrays
-../language_guide/guppy-features/data-types-and-structs
-../language_guide/guppy-features/control-flow-and-recursion
-../language_guide/guppy-features/functions-and-generics
+../language-guide/guppy-features/arrays
+../language-guide/guppy-features/data-types-and-structs
+../language-guide/guppy-features/control-flow-and-recursion
+../language-guide/guppy-features/functions-and-generics
 ```
 
 ## Runtime features
@@ -31,5 +31,5 @@ toric-code
 :maxdepth: 1
 
 quantinuum-hardware-only
-../language_guide/wasm
+../language-guide/wasm
 ```

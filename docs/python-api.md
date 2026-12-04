@@ -30,7 +30,7 @@ Key parameters:
 - `opt_level`: LLVM optimization level
 - `max_loop_unroll`: maximum static loop trip count to fully unroll (default: `800`)
 - `output_format`: `LLVM_IR`, `BITCODE`, or `BASE64`
-- `wasm_file`: optional path to the Wasm module used by the program. See [WebAssembly on H2](language_guide/wasm.md).
+- `wasm_file`: optional path to the Wasm module used by the program. See [WebAssembly on H2](language-guide/wasm.md).
 
 
 ### Convenience helpers

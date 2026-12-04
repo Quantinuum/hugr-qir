@@ -17,7 +17,7 @@ Start with [Getting Started](getting-started.md) if you are new to the project.
 
 getting-started
 migration-helios-to-h2
-language_guide/index
+language-guide/index
 python-api
 cli
 development

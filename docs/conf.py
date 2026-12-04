@@ -54,13 +54,13 @@ _guppy_feature_pages = (
 )
 redirects = {
     **{
-        f"{old}/{page}": f"../language_guide/{page}.html"
+        f"{old}/{page}": f"../language-guide/{page}.html"
         for old in _old_language_guide_dirs
         for page in _language_guide_pages
     },
     **{
         f"{old}/guppy-features/{page}": (
-            f"../../language_guide/guppy-features/{page}.html"
+            f"../../language-guide/guppy-features/{page}.html"
         )
         for old in _old_language_guide_dirs
         for page in _guppy_feature_pages
@@ -69,10 +69,10 @@ redirects = {
         f"{old}/guppy-features/index": "../../examples/index.html"
         for old in _old_language_guide_dirs
     },
-    "wasm": "language_guide/wasm.html",
-    "guppy-for-h2/wasm": "../language_guide/wasm.html",
-    "examples/wasm": "../language_guide/wasm.html#wasm-examples",
-    "architecture": "language_guide/index.html",
+    "wasm": "language-guide/wasm.html",
+    "guppy-for-h2/wasm": "../language-guide/wasm.html",
+    "examples/wasm": "../language-guide/wasm.html#wasm-examples",
+    "architecture": "language-guide/index.html",
 }
 
 # Include constructor docstrings and retain annotations in generated API docs.
