@@ -8,7 +8,7 @@ Decorate the class with `@wasm_module` and explicitly select `wasm_platform=Wasm
 
 Construct the decorated class with `MyWasm(nat(1))` to create the single supported Wasm context. Call its methods from the Guppy program and call `discard()` when finished. `guppylang.std.qsystem.wasm.spawn_wasm_contexts` is unsupported.
 
-Guppy validates each declared `@wasm` binding when it defines the module class. Omit unsupported exports from the class, even if your program never calls them. When lowering HUGR to QIR, `hugr-qir` validates the exports and signatures referenced by the program. A missing export error identifies the lookup target and includes the Wasm filename when available.
+Guppy validates each declared `@wasm` binding when it defines the module class. Omit unsupported exports from the class, even if your program never calls them. When lowering HUGR to QIR, `hugr-qir` validates the exports and signatures referenced by the program. HUGR integer parameters and results can use `i64` where the corresponding Wasm signature uses `i32`. A missing export error identifies the lookup target and includes the Wasm filename when available.
 
 ## Compile to QIR
 

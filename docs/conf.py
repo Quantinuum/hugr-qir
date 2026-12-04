@@ -37,33 +37,42 @@ extensions = [
 myst_enable_extensions = ["colon_fence"]
 
 # Keep published URLs working when pages move.
+_old_language_guide_dirs = ("guppy-for-h-series", "guppy-for-h2")
+_language_guide_pages = (
+    "index",
+    "support-matrix",
+    "integers",
+    "collections-and-structs",
+    "result-recording",
+)
+_guppy_feature_pages = (
+    "arrays",
+    "control-flow-and-recursion",
+    "data-types-and-structs",
+    "functions-and-generics",
+    "quantum-operations",
+)
 redirects = {
-    "wasm": "guppy-for-h2/wasm.html",
-    "examples/wasm": "../guppy-for-h2/wasm.html#wasm-examples",
-    "guppy-for-h2/guppy-features/index": "../../examples/index.html",
-    "guppy-for-h-series/index": "../guppy-for-h2/index.html",
-    "guppy-for-h-series/support-matrix": "../guppy-for-h2/support-matrix.html",
-    "guppy-for-h-series/integers": "../guppy-for-h2/integers.html",
-    "guppy-for-h-series/collections-and-structs": (
-        "../guppy-for-h2/collections-and-structs.html"
-    ),
-    "guppy-for-h-series/result-recording": "../guppy-for-h2/result-recording.html",
-    "guppy-for-h-series/guppy-features/index": "../../examples/index.html",
-    "guppy-for-h-series/guppy-features/arrays": (
-        "../../guppy-for-h2/guppy-features/arrays.html"
-    ),
-    "guppy-for-h-series/guppy-features/control-flow-and-recursion": (
-        "../../guppy-for-h2/guppy-features/control-flow-and-recursion.html"
-    ),
-    "guppy-for-h-series/guppy-features/data-types-and-structs": (
-        "../../guppy-for-h2/guppy-features/data-types-and-structs.html"
-    ),
-    "guppy-for-h-series/guppy-features/functions-and-generics": (
-        "../../guppy-for-h2/guppy-features/functions-and-generics.html"
-    ),
-    "guppy-for-h-series/guppy-features/quantum-operations": (
-        "../../guppy-for-h2/guppy-features/quantum-operations.html"
-    ),
+    **{
+        f"{old}/{page}": f"../language_guide/{page}.html"
+        for old in _old_language_guide_dirs
+        for page in _language_guide_pages
+    },
+    **{
+        f"{old}/guppy-features/{page}": (
+            f"../../language_guide/guppy-features/{page}.html"
+        )
+        for old in _old_language_guide_dirs
+        for page in _guppy_feature_pages
+    },
+    **{
+        f"{old}/guppy-features/index": "../../examples/index.html"
+        for old in _old_language_guide_dirs
+    },
+    "wasm": "language_guide/wasm.html",
+    "guppy-for-h2/wasm": "../language_guide/wasm.html",
+    "examples/wasm": "../language_guide/wasm.html#wasm-examples",
+    "architecture": "language_guide/index.html",
 }
 
 # Include constructor docstrings and retain annotations in generated API docs.

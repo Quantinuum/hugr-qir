@@ -38,7 +38,6 @@ docs = [
     "sphinxcontrib-googleanalytics>=0.5",
     "sphinx-click>=6.2.0",
     "sphinx-reredirects>=0.1.6,<2",
-    "sphinx-tabs>=3.4.5",
 ]
 examples = [
     "jupyterlab>=4.5.3",
