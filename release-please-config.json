@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "be228f946539779d2cfb468c612531e021298ae8",
+  "include-component-in-tag": true,
+  "packages": {
+    ".": {
+      "release-type": "rust",
+      "component": "hugr-qir",
+      "bump-minor-pre-major": true,
+      "bump-patch-for-minor-pre-major": true
+    }
+  }
+}
