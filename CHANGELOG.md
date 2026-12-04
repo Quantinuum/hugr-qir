@@ -1,4 +1,12 @@
-## Changelog
+# Changelog
+
+### v0.4.1
+
+- Lower integer powers to loop-free binary exponentiation with wrapping
+  multiplication. Runtime exponents no longer require loop unrolling.
+- Remove unused instructions, declarations, and private static-array globals
+  from emitted QIR.
+- Add Guppy examples for wrapping integer powers and shot-dependent exponents.
 
 ### v0.4.0
 
