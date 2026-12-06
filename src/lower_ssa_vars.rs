@@ -14,8 +14,8 @@
 //!
 //! - [`lower_resource_selects_and_phis`]: lowers qubit- and result-pointer selects
 //!   then phis, followed by LLVM `simplifycfg<no-sink-common-insts>` cleanup
-//!   (disabling common-instruction sinking so `simplifycfg` does not reintroduce
-//!   pointer phis).
+//!   (explicitly pinning `no-sink-common-insts` so `simplifycfg` cannot
+//!   reintroduce pointer phis by sinking common calls).
 //! - [`lower_float_selects_and_phis`]: same strategy for floats, but uses
 //!   `constprop` cleanup instead (since `simplifycfg` can reintroduce phis).
 //!
@@ -3025,9 +3025,9 @@ fn expect_inst_operand_value(inst: InstructionValue, i: u32) -> BasicValueEnum {
         .expect("Could not get operand value")
 }
 
-/// Runs LLVM's CFG simplification pass over every function in the module
-/// without sinking common instructions into merge blocks (which can
-/// reintroduce pointer phis such as `%.sink = phi ptr` for `__quantum__rt__read_result`).
+/// Runs LLVM's CFG simplification pass over every function in the module,
+/// explicitly pinning `no-sink-common-insts` (the standalone `simplifycfg`
+/// default) to guard against sinking common calls back behind pointer phis.
 fn simp_cfg(module: &Module, target: &TargetMachine) -> Result<()> {
     module
         .run_passes(
@@ -3676,7 +3676,7 @@ declare void @__quantum__qis__reset__body(%Qubit*)
     #[rstest]
     #[case::result_phi(true)]
     #[case::result_select(false)]
-    fn lowers_result_pointer_phi_and_select_without_resinking(#[case] use_phi: bool) {
+    fn lowers_result_pointer_phi_and_select(#[case] use_phi: bool) {
         let _guard = crate::test::LLVM_TEST_LOCK.lock().unwrap();
         let context = Context::create();
         let target = default_target_machine();
