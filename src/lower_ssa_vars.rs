@@ -1,9 +1,10 @@
-//! Lowers `select` and `phi` instructions on qubit-pointer and floating-point
+//! Lowers `select` and `phi` instructions on qubit/result-pointer and floating-point
 //! types into equivalent explicit control flow.
 //!
-//! Quantinuum H2 ("OG") targets require qubit and float arguments to `__quantum__qis__*` functions to
-//! be constant within a branch — they cannot be chosen at runtime via SSA data
-//! flow, but they can be chosen via control flow. This pass converts `phi` and `select`
+//! Quantinuum H2 ("OG") targets require qubit, result, and float arguments to
+//! `__quantum__qis__*` and `__quantum__rt__read_result` functions to be constant
+//! within a branch — they cannot be chosen at runtime via SSA data flow, but they
+//! can be chosen via control flow. This pass converts `phi` and `select`
 //! instructions to equivalent control flow. We assume `switch` instructions have
 //! already been eliminated (e.g. by the LLVM 'lower-switch' pass).
 //!
@@ -11,8 +12,10 @@
 //!
 //! Two public entry points drive the lowering:
 //!
-//! - [`lower_qubit_selects_and_phis`]: lowers qubit-pointer selects then phis,
-//!   followed by LLVM `simplifycfg` cleanup.
+//! - [`lower_resource_selects_and_phis`]: lowers qubit- and result-pointer selects
+//!   then phis, followed by LLVM `simplifycfg<no-sink-common-insts>` cleanup
+//!   (disabling common-instruction sinking so `simplifycfg` does not reintroduce
+//!   pointer phis).
 //! - [`lower_float_selects_and_phis`]: same strategy for floats, but uses
 //!   `constprop` cleanup instead (since `simplifycfg` can reintroduce phis).
 //!
@@ -55,25 +58,27 @@ type ValueKey = usize;
 
 #[derive(Clone, Copy)]
 enum LoweredSsaKind {
-    QubitPointer,
+    ResourcePointer,
     Float,
 }
 
-/// Lowers select and phi instructions returning QUBIT* to control flow.
+/// Lowers select and phi instructions returning QUBIT* or RESULT* to control flow.
 /// These can be introduced through llvm optimizations to reduce branching.
 /// Lowers select instructions to branching + possible additional phi's,
 /// then lowers any remaining phis
-pub fn lower_qubit_selects_and_phis(module: &Module, target: &TargetMachine) -> Result<bool> {
+pub fn lower_resource_selects_and_phis(module: &Module, target: &TargetMachine) -> Result<bool> {
     verify_module(module).map_err(|err| {
-        anyhow!("Verification failed for input module to lower_qubit_selects_and_phis pass: {err}")
+        anyhow!(
+            "Verification failed for input module to lower_resource_selects_and_phis pass: {err}"
+        )
     })?;
-    let mut qubit_values = collect_qubit_select_and_phi_values(module);
-    if qubit_values.is_empty() {
+    let mut resource_values = collect_resource_select_and_phi_values(module);
+    if resource_values.is_empty() {
         return Ok(false);
     }
     prepare_module(module)?;
-    let lowered_selects = lower_qubit_selects(module, &mut qubit_values)?;
-    let lowered_phis = lower_qubit_phis(module, &mut qubit_values)?;
+    let lowered_selects = lower_resource_selects(module, &mut resource_values)?;
+    let lowered_phis = lower_resource_phis(module, &mut resource_values)?;
     let changed = lowered_selects || lowered_phis;
     if changed {
         simp_cfg(module, target)?;
@@ -85,13 +90,13 @@ pub fn lower_qubit_selects_and_phis(module: &Module, target: &TargetMachine) -> 
     Ok(changed)
 }
 
-/// Ensure that every qubit passed to a supported QIR quantum instruction is a
-/// compile-time constant resource pointer.
+/// Ensure that every qubit and result pointer passed to a supported QIR
+/// instruction is a compile-time constant resource pointer.
 ///
-/// This is deliberately run after LLVM optimization and qubit SSA lowering.
+/// This is deliberately run after LLVM optimization and pointer SSA lowering.
 /// A non-constant operand at that point means that an array access or another
-/// source of dynamic qubit addressing could not be made static.
-pub fn ensure_static_qubit_operands(module: &Module) -> Result<()> {
+/// source of dynamic resource addressing could not be made static.
+pub fn ensure_static_resource_operands(module: &Module) -> Result<()> {
     for function in module.get_functions() {
         for block in function.get_basic_blocks() {
             for inst in block.get_instructions() {
@@ -107,26 +112,27 @@ pub fn ensure_static_qubit_operands(module: &Module) -> Result<()> {
                 let Ok(func_name) = callee.get_name().to_str() else {
                     continue;
                 };
-                let Some(qubit_arg_positions) = qis_qubit_arg_positions(func_name) else {
+                let Some(resource_args) = qis_resource_arg_positions(func_name) else {
                     continue;
                 };
 
-                for arg_idx in qubit_arg_positions {
+                for (arg_idx, resource_kind) in resource_args {
+                    let kind_label = resource_kind.label();
                     let Some(BasicValueEnum::PointerValue(arg)) =
                         inst_operand_value(inst, arg_idx as u32)
                     else {
                         bail!(
-                            "QIR call {func_name} has no pointer-valued qubit argument at position {arg_idx}"
+                            "QIR call {func_name} has no pointer-valued {kind_label} argument at position {arg_idx}"
                         );
                     };
                     if arg.is_undef() {
                         bail!(
-                            "QIR call {func_name} has an undefined qubit argument at position {arg_idx}; qubit lowering failed to preserve this qubit"
+                            "QIR call {func_name} has an undefined {kind_label} argument at position {arg_idx}; {kind_label} lowering failed to preserve this {kind_label}"
                         );
                     }
                     if !arg.is_const() {
                         bail!(
-                            "QIR call {func_name} has a dynamic qubit argument at position {arg_idx}; qubit array indexing must be made static before QIR emission: {arg}"
+                            "QIR call {func_name} has a dynamic {kind_label} argument at position {arg_idx}; {kind_label} addressing must be made static before QIR emission: {arg}"
                         );
                     }
                 }
@@ -138,7 +144,7 @@ pub fn ensure_static_qubit_operands(module: &Module) -> Result<()> {
 
 /// Lowers select and phi instructions returning floating-point values to control flow.
 ///
-/// This follows the same lowering strategy as the qubit-pointer pass, but does not
+/// This follows the same lowering strategy as the resource-pointer pass, but does not
 /// run CFG simplification afterward because that can reintroduce float phis.
 pub fn lower_float_selects_and_phis(module: &Module, target: &TargetMachine) -> Result<bool> {
     verify_module(module).map_err(|err| {
@@ -199,12 +205,27 @@ fn is_lowerable_float_select_or_phi_instruction(inst: InstructionValue) -> bool 
 /// Human-readable description of the lowering kind for diagnostics.
 fn lowered_kind_description(kind: LoweredSsaKind) -> &'static str {
     match kind {
-        LoweredSsaKind::QubitPointer => "qubit pointer",
+        LoweredSsaKind::ResourcePointer => "qubit/result pointer",
         LoweredSsaKind::Float => "floating-point",
     }
 }
 
-fn qis_qubit_arg_positions(func_name: &str) -> Option<Vec<usize>> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ResourceKind {
+    Qubit,
+    Result,
+}
+
+impl ResourceKind {
+    fn label(self) -> &'static str {
+        match self {
+            ResourceKind::Qubit => "qubit",
+            ResourceKind::Result => "result",
+        }
+    }
+}
+
+fn qis_resource_arg_positions(func_name: &str) -> Option<Vec<(usize, ResourceKind)>> {
     // Barriers need to be treated separately due to their variable number
     // of parameters. All parameters are qubits
     if let Some(qubit_count) = func_name
@@ -212,38 +233,40 @@ fn qis_qubit_arg_positions(func_name: &str) -> Option<Vec<usize>> {
         .and_then(|suffix| suffix.strip_suffix("__body"))
         && let Ok(qubit_count) = qubit_count.parse::<usize>()
     {
-        return Some((0..qubit_count).collect());
+        return Some((0..qubit_count).map(|i| (i, ResourceKind::Qubit)).collect());
     }
 
-    let static_slice: &'static [usize] = match func_name {
-        "__quantum__qis__h__body" => &[0],
-        "__quantum__qis__x__body" => &[0],
-        "__quantum__qis__y__body" => &[0],
-        "__quantum__qis__z__body" => &[0],
-        "__quantum__qis__s__body" => &[0],
-        "__quantum__qis__s__adj" => &[0],
-        "__quantum__qis__t__body" => &[0],
-        "__quantum__qis__t__adj" => &[0],
-        "__quantum__qis__reset__body" => &[0],
-        "__quantum__qis__cx__body" => &[0, 1],
-        "__quantum__qis__cy__body" => &[0, 1],
-        "__quantum__qis__cz__body" => &[0, 1],
-        "__quantum__qis__rx__body" => &[1],
-        "__quantum__qis__ry__body" => &[1],
-        "__quantum__qis__rz__body" => &[1],
-        "__quantum__qis__phasedx__body" => &[2],
-        "__quantum__qis__rzz__body" => &[1, 2],
-        "__quantum__qis__mz__body" => &[0],
-        "__quantum__rt__qubit_release" => &[0],
-        "__QIR__CONV_Qubit_TO_Result" => &[0],
+    let static_slice: &'static [(usize, ResourceKind)] = match func_name {
+        "__quantum__qis__h__body" => &[(0, ResourceKind::Qubit)],
+        "__quantum__qis__x__body" => &[(0, ResourceKind::Qubit)],
+        "__quantum__qis__y__body" => &[(0, ResourceKind::Qubit)],
+        "__quantum__qis__z__body" => &[(0, ResourceKind::Qubit)],
+        "__quantum__qis__s__body" => &[(0, ResourceKind::Qubit)],
+        "__quantum__qis__s__adj" => &[(0, ResourceKind::Qubit)],
+        "__quantum__qis__t__body" => &[(0, ResourceKind::Qubit)],
+        "__quantum__qis__t__adj" => &[(0, ResourceKind::Qubit)],
+        "__quantum__qis__reset__body" => &[(0, ResourceKind::Qubit)],
+        "__quantum__qis__cx__body" => &[(0, ResourceKind::Qubit), (1, ResourceKind::Qubit)],
+        "__quantum__qis__cy__body" => &[(0, ResourceKind::Qubit), (1, ResourceKind::Qubit)],
+        "__quantum__qis__cz__body" => &[(0, ResourceKind::Qubit), (1, ResourceKind::Qubit)],
+        "__quantum__qis__rx__body" => &[(1, ResourceKind::Qubit)],
+        "__quantum__qis__ry__body" => &[(1, ResourceKind::Qubit)],
+        "__quantum__qis__rz__body" => &[(1, ResourceKind::Qubit)],
+        "__quantum__qis__phasedx__body" => &[(2, ResourceKind::Qubit)],
+        "__quantum__qis__rzz__body" => &[(1, ResourceKind::Qubit), (2, ResourceKind::Qubit)],
+        "__quantum__qis__mz__body" => &[(0, ResourceKind::Qubit), (1, ResourceKind::Result)],
+        "__quantum__rt__read_result" => &[(0, ResourceKind::Result)],
+        "__quantum__qis__read_result__body" => &[(0, ResourceKind::Result)],
+        "__quantum__rt__qubit_release" => &[(0, ResourceKind::Qubit)],
+        "__QIR__CONV_Qubit_TO_Result" => &[(0, ResourceKind::Qubit)],
         _ => return None,
     };
 
     Some(static_slice.to_vec())
 }
 
-fn collect_qubit_select_and_phi_values(module: &Module) -> HashSet<ValueKey> {
-    let mut qubit_values = HashSet::new();
+fn collect_resource_select_and_phi_values(module: &Module) -> HashSet<ValueKey> {
+    let mut resource_values = HashSet::new();
 
     for function in module.get_functions() {
         for block in function.get_basic_blocks() {
@@ -260,48 +283,51 @@ fn collect_qubit_select_and_phi_values(module: &Module) -> HashSet<ValueKey> {
                 let Ok(func_name) = callee.get_name().to_str() else {
                     continue;
                 };
-                let Some(qubit_arg_positions) = qis_qubit_arg_positions(func_name) else {
+                let Some(resource_args) = qis_resource_arg_positions(func_name) else {
                     continue;
                 };
 
-                for arg_idx in qubit_arg_positions {
+                for (arg_idx, _) in resource_args {
                     let Some(arg) = inst_operand_value(inst, arg_idx as u32) else {
                         continue;
                     };
                     let Some(arg_inst) = arg.as_instruction_value() else {
                         continue;
                     };
-                    add_qubit_value_transitively(arg_inst, &mut qubit_values);
+                    add_resource_value_transitively(arg_inst, &mut resource_values);
                 }
             }
         }
     }
 
-    qubit_values
+    resource_values
 }
 
-/// Adds `inst` to `qubit_values` if it is a `select` or `phi`, then recursively
+/// Adds `inst` to `resource_values` if it is a `select` or `phi`, then recursively
 /// adds any upstream `select`/`phi` instructions reachable through its value operands.
 ///
 /// `inttoptr` and `ptrtoint` casts are transparent: the chain is followed through
-/// them without adding the cast itself to `qubit_values`.
+/// them without adding the cast itself to `resource_values`.
 ///
 /// For `select`, operand 0 is the i1 condition and is skipped; operands 1 and 2 are
 /// the value arms.  For `phi`, `inst_operand_value` returns `None` for the
 /// interleaved basic-block operands, so only the value slots are followed.
-fn add_qubit_value_transitively(inst: InstructionValue, qubit_values: &mut HashSet<ValueKey>) {
+fn add_resource_value_transitively(
+    inst: InstructionValue,
+    resource_values: &mut HashSet<ValueKey>,
+) {
     match inst.get_opcode() {
         InstructionOpcode::IntToPtr | InstructionOpcode::PtrToInt => {
             // Transparent: follow through the cast to find upstream selects/phis.
             if let Some(operand) = inst_operand_value(inst, 0)
                 && let Some(operand_inst) = operand.as_instruction_value()
             {
-                add_qubit_value_transitively(operand_inst, qubit_values);
+                add_resource_value_transitively(operand_inst, resource_values);
             }
         }
         InstructionOpcode::Select | InstructionOpcode::Phi => {
             let key = value_key_from_instruction(inst);
-            if !qubit_values.insert(key) {
+            if !resource_values.insert(key) {
                 return; // already visited — prevents loops
             }
             let n = inst.get_num_operands();
@@ -315,7 +341,7 @@ fn add_qubit_value_transitively(inst: InstructionValue, qubit_values: &mut HashS
                 if let Some(operand) = inst_operand_value(inst, i)
                     && let Some(operand_inst) = operand.as_instruction_value()
                 {
-                    add_qubit_value_transitively(operand_inst, qubit_values);
+                    add_resource_value_transitively(operand_inst, resource_values);
                 }
             }
         }
@@ -673,10 +699,13 @@ fn block_is_prepare_module_record_final_block(block: BasicBlock) -> Result<bool>
     Ok(true)
 }
 
-/// Lower all pointer-typed `select` on qubits to explicit control flow by introducing
+/// Lower all pointer-typed `select` on qubits or results to explicit control flow by introducing
 /// a then/else diamond and a merge PHI, then using phi elimination to remove phi.
 /// May introduce new phis downstream
-pub fn lower_qubit_selects(module: &Module, qubit_values: &mut HashSet<ValueKey>) -> Result<bool> {
+pub fn lower_resource_selects(
+    module: &Module,
+    resource_values: &mut HashSet<ValueKey>,
+) -> Result<bool> {
     let context = module.get_context();
     let builder = context.create_builder();
     let mut changed = false;
@@ -684,13 +713,13 @@ pub fn lower_qubit_selects(module: &Module, qubit_values: &mut HashSet<ValueKey>
     for func in module.get_functions() {
         let mut block_opt = func.get_last_basic_block();
         while let Some(bb) = block_opt {
-            let last_sel = get_last_qubit_select_in_block(bb, qubit_values);
+            let last_sel = get_last_resource_select_in_block(bb, resource_values);
             if let Some(sel) = last_sel {
                 lower_one_select_to_control_flow(
                     &builder,
                     sel,
-                    LoweredSsaKind::QubitPointer,
-                    qubit_values,
+                    LoweredSsaKind::ResourcePointer,
+                    resource_values,
                 )?;
                 changed = true;
             } else {
@@ -717,7 +746,7 @@ fn lower_matching_selects(
     module: &Module,
     matches_select: impl Fn(InstructionValue) -> bool + Copy,
     kind: LoweredSsaKind,
-    qubit_values: &mut HashSet<ValueKey>,
+    resource_values: &mut HashSet<ValueKey>,
 ) -> Result<bool> {
     let context = module.get_context();
     let builder = context.create_builder();
@@ -727,7 +756,7 @@ fn lower_matching_selects(
         let mut block_opt = func.get_last_basic_block();
         while let Some(bb) = block_opt {
             if let Some(last_sel) = get_last_matching_select_in_block(bb, matches_select) {
-                lower_one_select_to_control_flow(&builder, last_sel, kind, qubit_values)?;
+                lower_one_select_to_control_flow(&builder, last_sel, kind, resource_values)?;
                 changed = true;
             } else {
                 block_opt = bb.get_previous_basic_block();
@@ -752,29 +781,29 @@ fn get_last_matching_select_in_block(
     None
 }
 
-/// Returns the last qubit select in `bb` according to the current `qubit_values` set.
-fn get_last_qubit_select_in_block<'ctx>(
+/// Returns the last resource-pointer select in `bb` according to the current `resource_values` set.
+fn get_last_resource_select_in_block<'ctx>(
     bb: BasicBlock<'ctx>,
-    qubit_values: &HashSet<ValueKey>,
+    resource_values: &HashSet<ValueKey>,
 ) -> Option<InstructionValue<'ctx>> {
     get_last_matching_select_in_block(bb, |inst| {
         inst.get_opcode() == InstructionOpcode::Select
-            && qubit_values.contains(&value_key_from_instruction(inst))
+            && resource_values.contains(&value_key_from_instruction(inst))
     })
 }
 
-/// Lowers one qubit-pointer `select` into an explicit then/else/merge diamond and then duplicates
+/// Lowers one `select` into an explicit then/else/merge diamond and then duplicates
 /// the merge block using tail duplication
 ///
 /// The original tail after the select is rebuilt into the merge block. Afterward, this introduces
-/// a phi instruction in the merge block which is immediately lowered. This will introduce new qubit
-/// typed phis downstream if there were downstream users of the select and these phis
+/// a phi instruction in the merge block which is immediately lowered. This may introduce new
+/// phis downstream if there were downstream users of the select and these phis
 /// are not lowered here. They can be removed using the dedicated phi lowering pass.
 fn lower_one_select_to_control_flow<'ctx>(
     builder: &Builder<'ctx>,
     sel: InstructionValue<'ctx>,
     kind: LoweredSsaKind,
-    qubit_values: &mut HashSet<ValueKey>,
+    resource_values: &mut HashSet<ValueKey>,
 ) -> Result<()> {
     let bb = required_parent_block(sel, "lower_one_select_to_control_flow")?;
 
@@ -808,8 +837,8 @@ fn lower_one_select_to_control_flow<'ctx>(
     builder.position_at_end(merge_bb);
     let phi = builder.build_phi(phi_ty, "select.merge.val")?;
     phi.add_incoming(&[(&tval, then_bb), (&fval, else_bb)]);
-    if matches!(kind, LoweredSsaKind::QubitPointer) {
-        qubit_values.insert(value_key_from_instruction(phi.as_instruction()));
+    if matches!(kind, LoweredSsaKind::ResourcePointer) {
+        resource_values.insert(value_key_from_instruction(phi.as_instruction()));
     }
 
     // Rebuild the original tail into merge, remapping %sel -> %phi
@@ -830,7 +859,7 @@ fn lower_one_select_to_control_flow<'ctx>(
     // erase the original tail from `bb` and replace it with br i1 %cond, %then, %else.
     builder.position_at_end(bb);
     for &i in tail.iter().rev() {
-        forget_qubit_value(i, qubit_values);
+        forget_resource_value(i, resource_values);
         erase_instruction(i);
     }
     builder.build_conditional_branch(cond, then_bb, else_bb)?;
@@ -840,12 +869,12 @@ fn lower_one_select_to_control_flow<'ctx>(
     builder.build_unconditional_branch(merge_bb)?;
 
     if let Some(merge_term) = merge_bb.get_terminator() {
-        fix_successor_phis_block_rename(merge_term, bb, merge_bb, &vmap, qubit_values)?;
+        fix_successor_phis_block_rename(merge_term, bb, merge_bb, &vmap, resource_values)?;
     }
-    forget_qubit_value(sel, qubit_values);
+    forget_resource_value(sel, resource_values);
     erase_instruction(sel);
-    lower_successive_phis_in_block(builder, merge_bb, vec![phi], qubit_values)?;
-    collapse_trivial_select_dispatch_blocks(builder, bb, then_bb, else_bb, qubit_values)?;
+    lower_successive_phis_in_block(builder, merge_bb, vec![phi], resource_values)?;
+    collapse_trivial_select_dispatch_blocks(builder, bb, then_bb, else_bb, resource_values)?;
     Ok(())
 }
 
@@ -861,7 +890,7 @@ fn collapse_trivial_select_dispatch_blocks<'ctx>(
     source_bb: BasicBlock<'ctx>,
     then_bb: BasicBlock<'ctx>,
     else_bb: BasicBlock<'ctx>,
-    qubit_values: &mut HashSet<ValueKey>,
+    resource_values: &mut HashSet<ValueKey>,
 ) -> Result<()> {
     let Some(source_term) = source_bb.get_terminator() else {
         return Ok(());
@@ -905,11 +934,11 @@ fn collapse_trivial_select_dispatch_blocks<'ctx>(
 
     // The branch now targets `direct_then`/`direct_else` from `source_bb`, so any PHIs
     // in those destination blocks must update their incoming blocks accordingly.
-    rewrite_successor_phis_for_edge_change(direct_then, then_bb, Some(source_bb), qubit_values)?;
-    rewrite_successor_phis_for_edge_change(direct_else, else_bb, Some(source_bb), qubit_values)?;
+    rewrite_successor_phis_for_edge_change(direct_then, then_bb, Some(source_bb), resource_values)?;
+    rewrite_successor_phis_for_edge_change(direct_else, else_bb, Some(source_bb), resource_values)?;
 
-    erase_all_instructions_in_block(then_bb, qubit_values);
-    erase_all_instructions_in_block(else_bb, qubit_values);
+    erase_all_instructions_in_block(then_bb, resource_values);
+    erase_all_instructions_in_block(else_bb, resource_values);
     remove_block(then_bb);
     remove_block(else_bb);
     let _ = then_bb;
@@ -958,7 +987,7 @@ fn rebuild_tail<'ctx>(
     bail!("{context} did not end in a terminator")
 }
 
-/// Validates that a qubit-pointer `select` can be lowered by this pass.
+/// Validates that a `select` can be lowered by this pass.
 fn validate_select_lowering(
     sel: InstructionValue,
     tail: &[InstructionValue],
@@ -971,7 +1000,7 @@ fn validate_select_lowering(
         )
     })?;
     match kind {
-        LoweredSsaKind::QubitPointer => Ok(()),
+        LoweredSsaKind::ResourcePointer => Ok(()),
         LoweredSsaKind::Float => {
             if sel.get_type().is_float_type() {
                 Ok(())
@@ -992,7 +1021,7 @@ fn fix_successor_phis_block_rename<'ctx>(
     old_bb: BasicBlock<'ctx>,
     new_bb: BasicBlock<'ctx>,
     vmap: &HashMap<ValueKey, BasicValueEnum<'ctx>>,
-    qubit_values: &mut HashSet<ValueKey>,
+    resource_values: &mut HashSet<ValueKey>,
 ) -> Result<()> {
     match term.get_opcode() {
         Op::Br => {
@@ -1012,7 +1041,7 @@ fn fix_successor_phis_block_rename<'ctx>(
                 .to_vec()
             };
             for s in succs {
-                rename_incoming_block_in_phis(s, old_bb, new_bb, vmap, qubit_values)?;
+                rename_incoming_block_in_phis(s, old_bb, new_bb, vmap, resource_values)?;
             }
             Ok(())
         }
@@ -1033,7 +1062,7 @@ fn fix_successor_phis_block_rename<'ctx>(
                 idx += 2;
             }
             for succ in succs {
-                rename_incoming_block_in_phis(succ, old_bb, new_bb, vmap, qubit_values)?;
+                rename_incoming_block_in_phis(succ, old_bb, new_bb, vmap, resource_values)?;
             }
             Ok(())
         }
@@ -1048,7 +1077,7 @@ fn rename_incoming_block_in_phis<'ctx>(
     old_bb: BasicBlock<'ctx>,
     new_bb: BasicBlock<'ctx>,
     vmap: &HashMap<ValueKey, BasicValueEnum<'ctx>>,
-    qubit_values: &mut HashSet<ValueKey>,
+    resource_values: &mut HashSet<ValueKey>,
 ) -> Result<()> {
     let mut it = succ_bb.get_first_instruction();
     while let Some(inst) = it {
@@ -1069,8 +1098,8 @@ fn rename_incoming_block_in_phis<'ctx>(
         let builder = succ_bb.get_context().create_builder();
         builder.position_before(&inst);
         let new_phi = builder.build_phi(ty, "phi.fix")?;
-        if qubit_values.contains(&old_phi_key) {
-            qubit_values.insert(value_key_from_instruction(new_phi.as_instruction()));
+        if resource_values.contains(&old_phi_key) {
+            resource_values.insert(value_key_from_instruction(new_phi.as_instruction()));
         }
 
         for (val, inc_bb) in incomings {
@@ -1084,7 +1113,7 @@ fn rename_incoming_block_in_phis<'ctx>(
         }
 
         phi.replace_all_uses_with(&new_phi);
-        forget_qubit_value(inst, qubit_values);
+        forget_resource_value(inst, resource_values);
         erase_instruction(inst);
         it = new_phi.as_instruction().get_next_instruction();
     }
@@ -1100,7 +1129,7 @@ fn rewrite_successor_phis_for_edge_change<'ctx>(
     succ_bb: BasicBlock<'ctx>,
     old_bb: BasicBlock<'ctx>,
     new_bb: Option<BasicBlock<'ctx>>,
-    qubit_values: &mut HashSet<ValueKey>,
+    resource_values: &mut HashSet<ValueKey>,
 ) -> Result<()> {
     let mut it = succ_bb.get_first_instruction();
     while let Some(inst) = it {
@@ -1121,8 +1150,8 @@ fn rewrite_successor_phis_for_edge_change<'ctx>(
         let builder = succ_bb.get_context().create_builder();
         builder.position_before(&inst);
         let new_phi = builder.build_phi(ty, "phi.edge")?;
-        if qubit_values.contains(&old_phi_key) {
-            qubit_values.insert(value_key_from_instruction(new_phi.as_instruction()));
+        if resource_values.contains(&old_phi_key) {
+            resource_values.insert(value_key_from_instruction(new_phi.as_instruction()));
         }
 
         let mut incoming_by_block: HashMap<usize, BasicValueEnum<'ctx>> = HashMap::new();
@@ -1152,7 +1181,7 @@ fn rewrite_successor_phis_for_edge_change<'ctx>(
         }
 
         phi.replace_all_uses_with(&new_phi);
-        forget_qubit_value(inst, qubit_values);
+        forget_resource_value(inst, resource_values);
         erase_instruction(inst);
         it = new_phi.as_instruction().get_next_instruction();
     }
@@ -1160,8 +1189,11 @@ fn rewrite_successor_phis_for_edge_change<'ctx>(
     Ok(())
 }
 
-/// Lowers all phi instructions returning QUBIT* to control flow.
-pub fn lower_qubit_phis(module: &Module, qubit_values: &mut HashSet<ValueKey>) -> Result<bool> {
+/// Lowers all phi instructions returning QUBIT* or RESULT* to control flow.
+pub fn lower_resource_phis(
+    module: &Module,
+    resource_values: &mut HashSet<ValueKey>,
+) -> Result<bool> {
     let context = module.get_context();
     let builder = context.create_builder();
     let mut changed = false;
@@ -1169,15 +1201,15 @@ pub fn lower_qubit_phis(module: &Module, qubit_values: &mut HashSet<ValueKey>) -
         let mut block_opt = func.get_first_basic_block();
         while let Some(block) = block_opt {
             block_opt = block.get_next_basic_block();
-            let phi_candidates = get_block_qubit_phis(block, qubit_values);
+            let phi_candidates = get_block_resource_phis(block, resource_values);
             if phi_candidates.is_empty() {
                 continue;
             }
-            if lower_successive_phis_in_block(&builder, block, phi_candidates, qubit_values)? {
+            if lower_successive_phis_in_block(&builder, block, phi_candidates, resource_values)? {
                 verify_module(module).map_err(|err| {
                     anyhow!(
                         "Module verification failed after lowering {} phis in block {}: {err}",
-                        lowered_kind_description(LoweredSsaKind::QubitPointer),
+                        lowered_kind_description(LoweredSsaKind::ResourcePointer),
                         name_of_block(block)
                     )
                 })?;
@@ -1203,7 +1235,7 @@ fn lower_matching_phis(
     module: &Module,
     matches_phi: impl Fn(PhiValue) -> bool + Copy,
     kind: LoweredSsaKind,
-    qubit_values: &mut HashSet<ValueKey>,
+    resource_values: &mut HashSet<ValueKey>,
 ) -> Result<bool> {
     let context = module.get_context();
     let builder = context.create_builder();
@@ -1216,7 +1248,7 @@ fn lower_matching_phis(
             if phi_candidates.is_empty() {
                 continue;
             }
-            if lower_successive_phis_in_block(&builder, block, phi_candidates, qubit_values)? {
+            if lower_successive_phis_in_block(&builder, block, phi_candidates, resource_values)? {
                 verify_module(module).map_err(|err| {
                     anyhow!(
                         "Module verification failed after lowering {} phis in block {}: {err}",
@@ -1235,7 +1267,7 @@ pub fn lower_successive_phis_in_block(
     builder: &Builder,
     block: BasicBlock,
     phis: Vec<PhiValue>,
-    qubit_values: &mut HashSet<ValueKey>,
+    resource_values: &mut HashSet<ValueKey>,
 ) -> Result<bool> {
     // Return if phis empty
     if phis.is_empty() {
@@ -1255,10 +1287,10 @@ pub fn lower_successive_phis_in_block(
     if preds.is_empty() {
         // Remove any incoming-from-`block` entries in successor PHIs before detaching.
         for succ in direct_successors(block)? {
-            rewrite_successor_phis_for_edge_change(succ, block, None, qubit_values)?;
+            rewrite_successor_phis_for_edge_change(succ, block, None, resource_values)?;
         }
 
-        erase_all_instructions_in_block(block, qubit_values);
+        erase_all_instructions_in_block(block, resource_values);
         remove_block(block);
         let _ = block;
         return Ok(false);
@@ -1289,32 +1321,32 @@ pub fn lower_successive_phis_in_block(
         block,
         &clone_map,
         &clone_value_maps,
-        qubit_values,
+        resource_values,
     )?;
     reconcile_external_uses_after_duplication(
         block,
         &clone_map,
         &clone_value_maps,
         &lowered_phi_keys,
-        qubit_values,
+        resource_values,
     )?;
 
     // Now need to take care of any instructions that used the phi ssa variable
     // , e.g. function calls on the variable or additional phis
     for phi in &phis {
-        handle_phi_users(*phi, block, &clone_map, qubit_values)?;
-        forget_qubit_value(phi.as_instruction(), qubit_values);
+        handle_phi_users(*phi, block, &clone_map, resource_values)?;
+        forget_resource_value(phi.as_instruction(), resource_values);
     }
 
     // Delete no longer needed block (erases all instructions in reverse order,
     // including the phis themselves whose only remaining users are within the block).
-    erase_all_instructions_in_block(block, qubit_values);
+    erase_all_instructions_in_block(block, resource_values);
     remove_block(block);
     let _ = block;
     Ok(true)
 }
 
-/// Validates that a block of qubit-pointer PHIs can be eliminated by tail duplication.
+/// Validates that a block of PHIs can be eliminated by tail duplication.
 fn validate_phi_lowering<'ctx>(
     block: BasicBlock<'ctx>,
     phis: &[PhiValue<'ctx>],
@@ -1347,7 +1379,7 @@ fn validate_phi_lowering<'ctx>(
     Ok(())
 }
 
-/// Collects the leading qubit-pointer PHIs from a block.
+/// Collects the leading matching PHIs from a block.
 ///
 /// PHIs are always clustered at block start in LLVM IR, so the scan stops on the
 /// first non-PHI instruction.
@@ -1370,13 +1402,13 @@ fn get_block_matching_phis(
     phi_candidates
 }
 
-/// Collects leading phis in `block` that are tracked in `qubit_values`.
-fn get_block_qubit_phis<'ctx>(
+/// Collects leading phis in `block` that are tracked in `resource_values`.
+fn get_block_resource_phis<'ctx>(
     block: BasicBlock<'ctx>,
-    qubit_values: &HashSet<ValueKey>,
+    resource_values: &HashSet<ValueKey>,
 ) -> Vec<PhiValue<'ctx>> {
     get_block_matching_phis(block, |phi| {
-        qubit_values.contains(&value_key_from_instruction(phi.as_instruction()))
+        resource_values.contains(&value_key_from_instruction(phi.as_instruction()))
     })
 }
 
@@ -1401,10 +1433,10 @@ pub fn handle_phi_users<'ctx>(
     phi: PhiValue<'ctx>,
     phi_block: BasicBlock<'ctx>,
     clone_for_pred: &HashMap<BasicBlock<'ctx>, BasicBlock<'ctx>>,
-    qubit_values: &mut HashSet<ValueKey>,
+    resource_values: &mut HashSet<ValueKey>,
 ) -> Result<usize> {
     let phi_users = plan_phi_user_rewrites(phi, phi_block, clone_for_pred)?;
-    apply_phi_user_rewrites(phi, phi_block, clone_for_pred, &phi_users, qubit_values)
+    apply_phi_user_rewrites(phi, phi_block, clone_for_pred, &phi_users, resource_values)
 }
 
 /// Plans rewrites for uses of a phi that will be deleted.
@@ -1459,7 +1491,7 @@ fn apply_phi_user_rewrites<'ctx>(
     phi_block: BasicBlock<'ctx>,
     clone_for_pred: &HashMap<BasicBlock<'ctx>, BasicBlock<'ctx>>,
     phi_users: &[InstructionValue<'ctx>],
-    qubit_values: &mut HashSet<ValueKey>,
+    resource_values: &mut HashSet<ValueKey>,
 ) -> Result<usize> {
     let incoming_by_pred = incoming_map(phi);
     let sorted_incoming_by_pred = sorted_incoming_entries(&incoming_by_pred);
@@ -1486,7 +1518,7 @@ fn apply_phi_user_rewrites<'ctx>(
                 clone_for_pred,
                 &sorted_incoming_by_pred,
                 &mut available_value_cache,
-                qubit_values,
+                resource_values,
             )?,
             InstructionOpcode::Call => rewrite_phi_user_as_call(
                 phi,
@@ -1495,7 +1527,7 @@ fn apply_phi_user_rewrites<'ctx>(
                 clone_for_pred,
                 &sorted_incoming_by_pred,
                 &mut available_value_cache,
-                qubit_values,
+                resource_values,
             )?,
             opcode => {
                 if can_rebuild_inst(u_inst) {
@@ -1506,7 +1538,7 @@ fn apply_phi_user_rewrites<'ctx>(
                         clone_for_pred,
                         &sorted_incoming_by_pred,
                         &mut available_value_cache,
-                        qubit_values,
+                        resource_values,
                     )?
                 } else {
                     bail!(
@@ -1530,7 +1562,7 @@ fn rewrite_phi_user_as_phi<'ctx>(
     clone_for_pred: &HashMap<BasicBlock<'ctx>, BasicBlock<'ctx>>,
     sorted_incoming_by_pred: &[(BasicBlock<'ctx>, BasicValueEnum<'ctx>)],
     available_value_cache: &mut HashMap<BasicBlock<'ctx>, BasicValueEnum<'ctx>>,
-    qubit_values: &mut HashSet<ValueKey>,
+    resource_values: &mut HashSet<ValueKey>,
 ) -> Result<()> {
     let user_phi: PhiValue = user_inst.try_into().unwrap();
     let succ_bb = required_parent_block(user_inst, "rewrite_phi_user_as_phi")?;
@@ -1541,8 +1573,8 @@ fn rewrite_phi_user_as_phi<'ctx>(
     let builder = succ_bb.get_context().create_builder();
     builder.position_before(&user_inst);
     let new_phi = builder.build_phi(ty, "phi.expanded")?;
-    if qubit_values.contains(&old_phi_key) {
-        qubit_values.insert(value_key_from_instruction(new_phi.as_instruction()));
+    if resource_values.contains(&old_phi_key) {
+        resource_values.insert(value_key_from_instruction(new_phi.as_instruction()));
     }
 
     for (val, inc_bb) in incomings {
@@ -1564,14 +1596,14 @@ fn rewrite_phi_user_as_phi<'ctx>(
                 clone_for_pred,
                 sorted_incoming_by_pred,
                 available_value_cache,
-                qubit_values,
+                resource_values,
             )?;
             new_phi.add_incoming(&[(&available_value, inc_bb)]);
         }
     }
 
     user_phi.replace_all_uses_with(&new_phi);
-    forget_qubit_value(user_inst, qubit_values);
+    forget_resource_value(user_inst, resource_values);
     erase_instruction(user_inst);
     Ok(())
 }
@@ -1585,7 +1617,7 @@ fn rewrite_phi_user_as_call<'ctx>(
     clone_for_pred: &HashMap<BasicBlock<'ctx>, BasicBlock<'ctx>>,
     sorted_incoming_by_pred: &[(BasicBlock<'ctx>, BasicValueEnum<'ctx>)],
     available_value_cache: &mut HashMap<BasicBlock<'ctx>, BasicValueEnum<'ctx>>,
-    qubit_values: &mut HashSet<ValueKey>,
+    resource_values: &mut HashSet<ValueKey>,
 ) -> Result<()> {
     let succ_bb = required_parent_block(user_inst, "rewrite_phi_user_as_call")?;
     let local_builder = succ_bb.get_context().create_builder();
@@ -1599,7 +1631,7 @@ fn rewrite_phi_user_as_call<'ctx>(
             clone_for_pred,
             sorted_incoming_by_pred,
             available_value_cache,
-            qubit_values,
+            resource_values,
         )?
     };
 
@@ -1633,7 +1665,7 @@ fn rewrite_phi_user_as_call<'ctx>(
             "rewrite_phi_user_as_call",
         )?);
     }
-    forget_qubit_value(user_inst, qubit_values);
+    forget_resource_value(user_inst, resource_values);
     erase_instruction(user_inst);
     Ok(())
 }
@@ -1650,7 +1682,7 @@ fn rewrite_phi_user_as_inst<'ctx>(
     clone_for_pred: &HashMap<BasicBlock<'ctx>, BasicBlock<'ctx>>,
     sorted_incoming_by_pred: &[(BasicBlock<'ctx>, BasicValueEnum<'ctx>)],
     available_value_cache: &mut HashMap<BasicBlock<'ctx>, BasicValueEnum<'ctx>>,
-    qubit_values: &mut HashSet<ValueKey>,
+    resource_values: &mut HashSet<ValueKey>,
 ) -> Result<()> {
     let succ_bb = required_parent_block(user_inst, "rewrite_phi_user_as_inst")?;
     if succ_bb == phi_block {
@@ -1662,7 +1694,7 @@ fn rewrite_phi_user_as_inst<'ctx>(
         clone_for_pred,
         sorted_incoming_by_pred,
         available_value_cache,
-        qubit_values,
+        resource_values,
     )?;
     replace_value_uses_in_instruction(user_inst, phi.as_basic_value(), replacement_value);
     Ok(())
@@ -1679,7 +1711,7 @@ fn value_available_in_block_after_phi_lowering<'ctx>(
     clone_for_pred: &HashMap<BasicBlock<'ctx>, BasicBlock<'ctx>>,
     sorted_incoming_by_pred: &[(BasicBlock<'ctx>, BasicValueEnum<'ctx>)],
     available_value_cache: &mut HashMap<BasicBlock<'ctx>, BasicValueEnum<'ctx>>,
-    qubit_values: &mut HashSet<ValueKey>,
+    resource_values: &mut HashSet<ValueKey>,
 ) -> Result<BasicValueEnum<'ctx>> {
     if let Some(&cached) = available_value_cache.get(&block) {
         return Ok(cached);
@@ -1717,8 +1749,8 @@ fn value_available_in_block_after_phi_lowering<'ctx>(
     }
     let phi_key = value_key_from_instruction(phi.as_instruction());
     let helper_phi = builder.build_phi(phi.as_basic_value().get_type(), "phi.available")?;
-    if qubit_values.contains(&phi_key) {
-        qubit_values.insert(value_key_from_instruction(helper_phi.as_instruction()));
+    if resource_values.contains(&phi_key) {
+        resource_values.insert(value_key_from_instruction(helper_phi.as_instruction()));
     }
     let mut added_pred_keys: HashSet<usize> = HashSet::new();
 
@@ -1757,7 +1789,7 @@ fn value_available_in_block_after_phi_lowering<'ctx>(
                 clone_for_pred,
                 sorted_incoming_by_pred,
                 available_value_cache,
-                qubit_values,
+                resource_values,
             )?
         };
         if added_pred_keys.insert(pred_block.as_mut_ptr() as usize) {
@@ -1788,7 +1820,7 @@ fn validate_phi_users<'ctx>(
                     .try_into()
                     .map_err(|_| anyhow!("Failed to interpret phi user as call"))?;
                 if cs.get_called_fn_value().is_none() {
-                    bail!("Indirect calls that use qubit phi values are not supported");
+                    bail!("Indirect calls that use qubit or result phi values are not supported");
                 }
             }
             opcode => {
@@ -1843,10 +1875,10 @@ fn predecessors(to: BasicBlock) -> Result<Vec<BasicBlock>> {
     Ok(preds)
 }
 
-/// Remove a just-erased instruction's key from `qubit_values` to avoid
+/// Remove a just-erased instruction's key from `resource_values` to avoid
 /// pointer-address reuse causing nondeterministic misclassification.
-fn forget_qubit_value(inst: InstructionValue, qubit_values: &mut HashSet<ValueKey>) {
-    qubit_values.remove(&value_key_from_instruction(inst));
+fn forget_resource_value(inst: InstructionValue, resource_values: &mut HashSet<ValueKey>) {
+    resource_values.remove(&value_key_from_instruction(inst));
 }
 
 /// Erases a single instruction, debug-asserting that it has no remaining SSA users.
@@ -1890,11 +1922,11 @@ fn remove_block(block: BasicBlock) {
 /// This is required before detaching a block from its parent function: otherwise the
 /// now-parentless instructions can continue to reference globals and/or successor
 /// blocks, breaking verification and potentially leading to LLVM crashes.
-fn erase_all_instructions_in_block(block: BasicBlock, qubit_values: &mut HashSet<ValueKey>) {
+fn erase_all_instructions_in_block(block: BasicBlock, resource_values: &mut HashSet<ValueKey>) {
     let mut inst_opt = block.get_last_instruction();
     while let Some(inst) = inst_opt {
         inst_opt = inst.get_previous_instruction();
-        forget_qubit_value(inst, qubit_values);
+        forget_resource_value(inst, resource_values);
         erase_instruction(inst);
     }
 }
@@ -2220,7 +2252,7 @@ fn reconcile_successor_phi_incoming_blocks_after_duplication<'ctx>(
     original_block: BasicBlock<'ctx>,
     clone_map: &HashMap<BasicBlock<'ctx>, BasicBlock<'ctx>>,
     clone_value_maps: &HashMap<BasicBlock<'ctx>, HashMap<ValueKey, BasicValueEnum<'ctx>>>,
-    qubit_values: &mut HashSet<ValueKey>,
+    resource_values: &mut HashSet<ValueKey>,
 ) -> Result<()> {
     let resolver = DuplicationValueResolver::new(original_block, clone_map, clone_value_maps);
     let sorted_clone_entries = sorted_clone_entries(clone_map);
@@ -2245,8 +2277,9 @@ fn reconcile_successor_phi_incoming_blocks_after_duplication<'ctx>(
             builder.position_before(&phi_inst);
             let old_phi_key = value_key_from_instruction(phi_inst);
             let replacement_phi = builder.build_phi(phi.as_basic_value().get_type(), "phi.edge")?;
-            if qubit_values.contains(&old_phi_key) {
-                qubit_values.insert(value_key_from_instruction(replacement_phi.as_instruction()));
+            if resource_values.contains(&old_phi_key) {
+                resource_values
+                    .insert(value_key_from_instruction(replacement_phi.as_instruction()));
             }
 
             for (incoming_val, incoming_bb) in incomings {
@@ -2266,7 +2299,7 @@ fn reconcile_successor_phi_incoming_blocks_after_duplication<'ctx>(
             }
 
             phi.replace_all_uses_with(&replacement_phi);
-            forget_qubit_value(phi_inst, qubit_values);
+            forget_resource_value(phi_inst, resource_values);
             erase_instruction(phi_inst);
         }
     }
@@ -2283,7 +2316,7 @@ fn reconcile_external_uses_after_duplication<'ctx>(
     clone_map: &HashMap<BasicBlock<'ctx>, BasicBlock<'ctx>>,
     clone_value_maps: &HashMap<BasicBlock<'ctx>, HashMap<ValueKey, BasicValueEnum<'ctx>>>,
     skipped_value_keys: &HashSet<ValueKey>,
-    qubit_values: &mut HashSet<ValueKey>,
+    resource_values: &mut HashSet<ValueKey>,
 ) -> Result<()> {
     let mut resolver = DuplicationValueResolver::new(original_block, clone_map, clone_value_maps);
     let sorted_clone_entries = sorted_clone_entries(clone_map);
@@ -2311,8 +2344,8 @@ fn reconcile_external_uses_after_duplication<'ctx>(
                 let old_user_phi_key = value_key_from_instruction(user);
                 let replacement_phi =
                     builder.build_phi(user_phi.as_basic_value().get_type(), "phi.calluser")?;
-                if qubit_values.contains(&old_user_phi_key) {
-                    qubit_values
+                if resource_values.contains(&old_user_phi_key) {
+                    resource_values
                         .insert(value_key_from_instruction(replacement_phi.as_instruction()));
                 }
 
@@ -2339,7 +2372,7 @@ fn reconcile_external_uses_after_duplication<'ctx>(
                             incoming_bb,
                             value_key,
                             old_value,
-                            qubit_values,
+                            resource_values,
                         )?
                     } else {
                         incoming_val
@@ -2348,7 +2381,7 @@ fn reconcile_external_uses_after_duplication<'ctx>(
                 }
 
                 user_phi.replace_all_uses_with(&replacement_phi);
-                forget_qubit_value(user, qubit_values);
+                forget_resource_value(user, resource_values);
                 erase_instruction(user);
                 continue;
             }
@@ -2362,7 +2395,7 @@ fn reconcile_external_uses_after_duplication<'ctx>(
                 user_block,
                 value_key,
                 old_value,
-                qubit_values,
+                resource_values,
             )?;
             replace_value_uses_in_instruction(user, old_value, replacement_value);
         }
@@ -2467,7 +2500,7 @@ impl<'a, 'ctx> DuplicationValueResolver<'a, 'ctx> {
         block: BasicBlock<'ctx>,
         value_key: ValueKey,
         value_type_source: BasicValueEnum<'ctx>,
-        qubit_values: &mut HashSet<ValueKey>,
+        resource_values: &mut HashSet<ValueKey>,
     ) -> Result<BasicValueEnum<'ctx>> {
         if let Some(&cached) = self.available_value_cache.get(&(block, value_key)) {
             return Ok(cached);
@@ -2508,8 +2541,8 @@ impl<'a, 'ctx> DuplicationValueResolver<'a, 'ctx> {
             builder.position_at_end(block);
         }
         let helper_phi = builder.build_phi(value_type_source.get_type(), "phi.calluser.edge")?;
-        if qubit_values.contains(&value_key) {
-            qubit_values.insert(value_key_from_instruction(helper_phi.as_instruction()));
+        if resource_values.contains(&value_key) {
+            resource_values.insert(value_key_from_instruction(helper_phi.as_instruction()));
         }
         let mut added_pred_keys: HashSet<usize> = HashSet::new();
 
@@ -2549,7 +2582,7 @@ impl<'a, 'ctx> DuplicationValueResolver<'a, 'ctx> {
                     pred_block,
                     value_key,
                     value_type_source,
-                    qubit_values,
+                    resource_values,
                 )?
             };
 
@@ -2992,10 +3025,16 @@ fn expect_inst_operand_value(inst: InstructionValue, i: u32) -> BasicValueEnum {
         .expect("Could not get operand value")
 }
 
-/// Runs LLVM's CFG simplification pass over every function in the module.
+/// Runs LLVM's CFG simplification pass over every function in the module
+/// without sinking common instructions into merge blocks (which can
+/// reintroduce pointer phis such as `%.sink = phi ptr` for `__quantum__rt__read_result`).
 fn simp_cfg(module: &Module, target: &TargetMachine) -> Result<()> {
     module
-        .run_passes("simplifycfg", target, PassBuilderOptions::create())
+        .run_passes(
+            "simplifycfg<no-sink-common-insts>",
+            target,
+            PassBuilderOptions::create(),
+        )
         .map_err(|e| anyhow!("Error running simplifycfg: {e}"))
 }
 
@@ -3201,29 +3240,29 @@ mod test {
     }
 
     #[derive(Clone, Copy)]
-    enum TestQubitOperand {
+    enum TestResourceOperand {
         Constant,
         Dynamic,
         Undefined,
     }
 
-    fn static_qubit_operand_ir(
+    fn static_resource_operand_ir(
         function_name: &str,
         argument_count: usize,
-        qubit_positions: &[usize],
-        tested_operand: TestQubitOperand,
+        resource_positions: &[usize],
+        tested_operand: TestResourceOperand,
         tested_position: Option<usize>,
     ) -> String {
         if let Some(position) = tested_position {
             assert!(
-                qubit_positions.contains(&position),
-                "position {position} is not a qubit operand of {function_name}"
+                resource_positions.contains(&position),
+                "position {position} is not a resource operand of {function_name}"
             );
         }
 
         let declaration_args = (0..argument_count)
             .map(|position| {
-                if qubit_positions.contains(&position) {
+                if resource_positions.contains(&position) {
                     "ptr"
                 } else {
                     "double"
@@ -3233,15 +3272,15 @@ mod test {
             .join(", ");
         let call_args = (0..argument_count)
             .map(|position| {
-                if !qubit_positions.contains(&position) {
+                if !resource_positions.contains(&position) {
                     "double 0.000000e+00".to_string()
                 } else if tested_position == Some(position) {
                     match tested_operand {
-                        TestQubitOperand::Constant => {
+                        TestResourceOperand::Constant => {
                             format!("ptr inttoptr (i64 {} to ptr)", position + 1)
                         }
-                        TestQubitOperand::Dynamic => "ptr %qubit".to_string(),
-                        TestQubitOperand::Undefined => "ptr undef".to_string(),
+                        TestResourceOperand::Dynamic => "ptr %resource".to_string(),
+                        TestResourceOperand::Undefined => "ptr undef".to_string(),
                     }
                 } else {
                     format!("ptr inttoptr (i64 {} to ptr)", position + 1)
@@ -3249,8 +3288,8 @@ mod test {
             })
             .collect::<Vec<_>>()
             .join(", ");
-        let main_args = if matches!(tested_operand, TestQubitOperand::Dynamic) {
-            "ptr %qubit"
+        let main_args = if matches!(tested_operand, TestResourceOperand::Dynamic) {
+            "ptr %resource"
         } else {
             ""
         };
@@ -3268,8 +3307,8 @@ entry:
         )
     }
 
-    fn count_lowerable_qubit_selects_and_phis(module: &Module) -> usize {
-        collect_qubit_select_and_phi_values(module).len()
+    fn count_lowerable_resource_selects_and_phis(module: &Module) -> usize {
+        collect_resource_select_and_phi_values(module).len()
     }
 
     fn count_lowerable_float_selects_and_phis(module: &Module) -> usize {
@@ -3432,8 +3471,8 @@ entry:
         let tm = default_target_machine();
         assert_lowering_fixture(
             fixture,
-            |module| lower_qubit_selects_and_phis(module, &tm),
-            count_lowerable_qubit_selects_and_phis,
+            |module| lower_resource_selects_and_phis(module, &tm),
+            count_lowerable_resource_selects_and_phis,
             "qubit select or phi",
             "lowered_qubit_selects_and_phis",
         );
@@ -3493,12 +3532,12 @@ declare void @__quantum__qis__reset__body(%Qubit*)
         .unwrap();
 
         let tm = default_target_machine();
-        let err = lower_qubit_selects_and_phis(&module, &tm)
+        let err = lower_resource_selects_and_phis(&module, &tm)
             .unwrap_err()
             .to_string();
         assert!(
             err.contains(
-                "Verification failed for input module to lower_qubit_selects_and_phis pass"
+                "Verification failed for input module to lower_resource_selects_and_phis pass"
             ),
             "unexpected error: {err}"
         );
@@ -3509,112 +3548,205 @@ declare void @__quantum__qis__reset__body(%Qubit*)
     #[case::rz("__quantum__qis__rz__body", 2, &[1])]
     #[case::phased_x("__quantum__qis__phasedx__body", 3, &[2])]
     #[case::rzz("__quantum__qis__rzz__body", 3, &[1, 2])]
+    #[case::mz("__quantum__qis__mz__body", 2, &[0, 1])]
+    #[case::rt_read_result("__quantum__rt__read_result", 1, &[0])]
+    #[case::qis_read_result("__quantum__qis__read_result__body", 1, &[0])]
     #[case::barrier_1("__quantum__qis__barrier1__body", 1, &[0])]
     #[case::barrier_2("__quantum__qis__barrier2__body", 2, &[0, 1])]
     #[case::barrier_4("__quantum__qis__barrier4__body", 4, &[0, 1, 2, 3])]
-    fn static_qubit_operand_check_accepts_constant_resource_pointers(
+    fn static_resource_operand_check_accepts_constant_resource_pointers(
         #[case] function_name: &str,
         #[case] argument_count: usize,
-        #[case] qubit_positions: &[usize],
+        #[case] resource_positions: &[usize],
     ) {
         assert_eq!(
-            qis_qubit_arg_positions(function_name),
-            Some(qubit_positions.to_vec())
+            qis_resource_arg_positions(function_name)
+                .map(|args| args.into_iter().map(|(pos, _)| pos).collect::<Vec<_>>()),
+            Some(resource_positions.to_vec())
         );
         let context = Context::create();
-        let ir = static_qubit_operand_ir(
+        let ir = static_resource_operand_ir(
             function_name,
             argument_count,
-            qubit_positions,
-            TestQubitOperand::Constant,
+            resource_positions,
+            TestResourceOperand::Constant,
             None,
         );
-        let module = load_module_from_ir(&context, "static_qubit_operands", &ir).unwrap();
+        let module = load_module_from_ir(&context, "static_resource_operands", &ir).unwrap();
 
-        ensure_static_qubit_operands(&module).unwrap();
+        ensure_static_resource_operands(&module).unwrap();
     }
 
     #[rstest]
-    #[case::x_arg_0("__quantum__qis__x__body", 1, &[0], 0)]
-    #[case::rz_arg_1("__quantum__qis__rz__body", 2, &[1], 1)]
-    #[case::phased_x_arg_2("__quantum__qis__phasedx__body", 3, &[2], 2)]
-    #[case::rzz_arg_1("__quantum__qis__rzz__body", 3, &[1, 2], 1)]
-    #[case::rzz_arg_2("__quantum__qis__rzz__body", 3, &[1, 2], 2)]
-    #[case::barrier_1_arg_0("__quantum__qis__barrier1__body", 1, &[0], 0)]
-    #[case::barrier_2_arg_0("__quantum__qis__barrier2__body", 2, &[0, 1], 0)]
-    #[case::barrier_2_arg_1("__quantum__qis__barrier2__body", 2, &[0, 1], 1)]
-    #[case::barrier_4_arg_0("__quantum__qis__barrier4__body", 4, &[0, 1, 2, 3], 0)]
-    #[case::barrier_4_arg_1("__quantum__qis__barrier4__body", 4, &[0, 1, 2, 3], 1)]
-    #[case::barrier_4_arg_2("__quantum__qis__barrier4__body", 4, &[0, 1, 2, 3], 2)]
-    #[case::barrier_4_arg_3("__quantum__qis__barrier4__body", 4, &[0, 1, 2, 3], 3)]
-    fn static_qubit_operand_check_rejects_dynamic_resource_pointers(
+    #[case::x_arg_0("__quantum__qis__x__body", 1, &[0], 0, "qubit")]
+    #[case::rz_arg_1("__quantum__qis__rz__body", 2, &[1], 1, "qubit")]
+    #[case::phased_x_arg_2("__quantum__qis__phasedx__body", 3, &[2], 2, "qubit")]
+    #[case::rzz_arg_1("__quantum__qis__rzz__body", 3, &[1, 2], 1, "qubit")]
+    #[case::rzz_arg_2("__quantum__qis__rzz__body", 3, &[1, 2], 2, "qubit")]
+    #[case::mz_arg_0("__quantum__qis__mz__body", 2, &[0, 1], 0, "qubit")]
+    #[case::mz_arg_1("__quantum__qis__mz__body", 2, &[0, 1], 1, "result")]
+    #[case::rt_read_result_arg_0("__quantum__rt__read_result", 1, &[0], 0, "result")]
+    #[case::qis_read_result_arg_0("__quantum__qis__read_result__body", 1, &[0], 0, "result")]
+    #[case::barrier_1_arg_0("__quantum__qis__barrier1__body", 1, &[0], 0, "qubit")]
+    #[case::barrier_2_arg_0("__quantum__qis__barrier2__body", 2, &[0, 1], 0, "qubit")]
+    #[case::barrier_2_arg_1("__quantum__qis__barrier2__body", 2, &[0, 1], 1, "qubit")]
+    #[case::barrier_4_arg_0("__quantum__qis__barrier4__body", 4, &[0, 1, 2, 3], 0, "qubit")]
+    #[case::barrier_4_arg_1("__quantum__qis__barrier4__body", 4, &[0, 1, 2, 3], 1, "qubit")]
+    #[case::barrier_4_arg_2("__quantum__qis__barrier4__body", 4, &[0, 1, 2, 3], 2, "qubit")]
+    #[case::barrier_4_arg_3("__quantum__qis__barrier4__body", 4, &[0, 1, 2, 3], 3, "qubit")]
+    fn static_resource_operand_check_rejects_dynamic_resource_pointers(
         #[case] function_name: &str,
         #[case] argument_count: usize,
-        #[case] qubit_positions: &[usize],
+        #[case] resource_positions: &[usize],
         #[case] invalid_position: usize,
+        #[case] kind_label: &str,
     ) {
         assert_eq!(
-            qis_qubit_arg_positions(function_name),
-            Some(qubit_positions.to_vec())
+            qis_resource_arg_positions(function_name)
+                .map(|args| args.into_iter().map(|(pos, _)| pos).collect::<Vec<_>>()),
+            Some(resource_positions.to_vec())
         );
         let context = Context::create();
-        let ir = static_qubit_operand_ir(
+        let ir = static_resource_operand_ir(
             function_name,
             argument_count,
-            qubit_positions,
-            TestQubitOperand::Dynamic,
+            resource_positions,
+            TestResourceOperand::Dynamic,
             Some(invalid_position),
         );
-        let module = load_module_from_ir(&context, "dynamic_qubit_operands", &ir).unwrap();
+        let module = load_module_from_ir(&context, "dynamic_resource_operands", &ir).unwrap();
 
-        let error = ensure_static_qubit_operands(&module)
-            .unwrap_err()
-            .to_string();
-        let expected =
-            format!("{function_name} has a dynamic qubit argument at position {invalid_position}");
-        assert!(error.contains(&expected), "unexpected error: {error}");
-    }
-
-    #[rstest]
-    #[case::x_arg_0("__quantum__qis__x__body", 1, &[0], 0)]
-    #[case::rz_arg_1("__quantum__qis__rz__body", 2, &[1], 1)]
-    #[case::phased_x_arg_2("__quantum__qis__phasedx__body", 3, &[2], 2)]
-    #[case::rzz_arg_1("__quantum__qis__rzz__body", 3, &[1, 2], 1)]
-    #[case::rzz_arg_2("__quantum__qis__rzz__body", 3, &[1, 2], 2)]
-    #[case::barrier_1_arg_0("__quantum__qis__barrier1__body", 1, &[0], 0)]
-    #[case::barrier_2_arg_0("__quantum__qis__barrier2__body", 2, &[0, 1], 0)]
-    #[case::barrier_2_arg_1("__quantum__qis__barrier2__body", 2, &[0, 1], 1)]
-    #[case::barrier_4_arg_0("__quantum__qis__barrier4__body", 4, &[0, 1, 2, 3], 0)]
-    #[case::barrier_4_arg_1("__quantum__qis__barrier4__body", 4, &[0, 1, 2, 3], 1)]
-    #[case::barrier_4_arg_2("__quantum__qis__barrier4__body", 4, &[0, 1, 2, 3], 2)]
-    #[case::barrier_4_arg_3("__quantum__qis__barrier4__body", 4, &[0, 1, 2, 3], 3)]
-    fn static_qubit_operand_check_rejects_undefined_resource_pointers(
-        #[case] function_name: &str,
-        #[case] argument_count: usize,
-        #[case] qubit_positions: &[usize],
-        #[case] invalid_position: usize,
-    ) {
-        assert_eq!(
-            qis_qubit_arg_positions(function_name),
-            Some(qubit_positions.to_vec())
-        );
-        let context = Context::create();
-        let ir = static_qubit_operand_ir(
-            function_name,
-            argument_count,
-            qubit_positions,
-            TestQubitOperand::Undefined,
-            Some(invalid_position),
-        );
-        let module = load_module_from_ir(&context, "undefined_qubit_operands", &ir).unwrap();
-
-        let error = ensure_static_qubit_operands(&module)
+        let error = ensure_static_resource_operands(&module)
             .unwrap_err()
             .to_string();
         let expected = format!(
-            "{function_name} has an undefined qubit argument at position {invalid_position}"
+            "{function_name} has a dynamic {kind_label} argument at position {invalid_position}"
         );
         assert!(error.contains(&expected), "unexpected error: {error}");
+    }
+
+    #[rstest]
+    #[case::x_arg_0("__quantum__qis__x__body", 1, &[0], 0, "qubit")]
+    #[case::rz_arg_1("__quantum__qis__rz__body", 2, &[1], 1, "qubit")]
+    #[case::phased_x_arg_2("__quantum__qis__phasedx__body", 3, &[2], 2, "qubit")]
+    #[case::rzz_arg_1("__quantum__qis__rzz__body", 3, &[1, 2], 1, "qubit")]
+    #[case::rzz_arg_2("__quantum__qis__rzz__body", 3, &[1, 2], 2, "qubit")]
+    #[case::mz_arg_0("__quantum__qis__mz__body", 2, &[0, 1], 0, "qubit")]
+    #[case::mz_arg_1("__quantum__qis__mz__body", 2, &[0, 1], 1, "result")]
+    #[case::rt_read_result_arg_0("__quantum__rt__read_result", 1, &[0], 0, "result")]
+    #[case::qis_read_result_arg_0("__quantum__qis__read_result__body", 1, &[0], 0, "result")]
+    #[case::barrier_1_arg_0("__quantum__qis__barrier1__body", 1, &[0], 0, "qubit")]
+    #[case::barrier_2_arg_0("__quantum__qis__barrier2__body", 2, &[0, 1], 0, "qubit")]
+    #[case::barrier_2_arg_1("__quantum__qis__barrier2__body", 2, &[0, 1], 1, "qubit")]
+    #[case::barrier_4_arg_0("__quantum__qis__barrier4__body", 4, &[0, 1, 2, 3], 0, "qubit")]
+    #[case::barrier_4_arg_1("__quantum__qis__barrier4__body", 4, &[0, 1, 2, 3], 1, "qubit")]
+    #[case::barrier_4_arg_2("__quantum__qis__barrier4__body", 4, &[0, 1, 2, 3], 2, "qubit")]
+    #[case::barrier_4_arg_3("__quantum__qis__barrier4__body", 4, &[0, 1, 2, 3], 3, "qubit")]
+    fn static_resource_operand_check_rejects_undefined_resource_pointers(
+        #[case] function_name: &str,
+        #[case] argument_count: usize,
+        #[case] resource_positions: &[usize],
+        #[case] invalid_position: usize,
+        #[case] kind_label: &str,
+    ) {
+        assert_eq!(
+            qis_resource_arg_positions(function_name)
+                .map(|args| args.into_iter().map(|(pos, _)| pos).collect::<Vec<_>>()),
+            Some(resource_positions.to_vec())
+        );
+        let context = Context::create();
+        let ir = static_resource_operand_ir(
+            function_name,
+            argument_count,
+            resource_positions,
+            TestResourceOperand::Undefined,
+            Some(invalid_position),
+        );
+        let module = load_module_from_ir(&context, "undefined_resource_operands", &ir).unwrap();
+
+        let error = ensure_static_resource_operands(&module)
+            .unwrap_err()
+            .to_string();
+        let expected = format!(
+            "{function_name} has an undefined {kind_label} argument at position {invalid_position}"
+        );
+        assert!(error.contains(&expected), "unexpected error: {error}");
+    }
+
+    #[rstest]
+    #[case::result_phi(true)]
+    #[case::result_select(false)]
+    fn lowers_result_pointer_phi_and_select_without_resinking(#[case] use_phi: bool) {
+        let _guard = crate::test::LLVM_TEST_LOCK.lock().unwrap();
+        let context = Context::create();
+        let target = default_target_machine();
+        let ir = if use_phi {
+            r#"
+@tag = private unnamed_addr constant [9 x i8] c"r___BOOL\00", align 1
+declare void @__quantum__qis__mz__body(ptr, ptr)
+declare i1 @__quantum__rt__read_result(ptr readonly)
+declare void @__quantum__rt__bool_record_output(i1, ptr)
+
+define void @main(i1 %cond) {
+entry:
+  br i1 %cond, label %left, label %right
+
+left:
+  call void @__quantum__qis__mz__body(ptr inttoptr (i64 1 to ptr), ptr null)
+  br label %merge
+
+right:
+  call void @__quantum__qis__mz__body(ptr null, ptr inttoptr (i64 1 to ptr))
+  br label %merge
+
+merge:
+  %.sink = phi ptr [ null, %left ], [ inttoptr (i64 1 to ptr), %right ]
+  %res = call i1 @__quantum__rt__read_result(ptr %.sink)
+  call void @__quantum__rt__bool_record_output(i1 %res, ptr @tag)
+  ret void
+}
+"#
+        } else {
+            r#"
+@tag = private unnamed_addr constant [9 x i8] c"r___BOOL\00", align 1
+declare void @__quantum__qis__mz__body(ptr, ptr)
+declare i1 @__quantum__rt__read_result(ptr readonly)
+declare void @__quantum__rt__bool_record_output(i1, ptr)
+
+define void @main(i1 %cond) {
+entry:
+  call void @__quantum__qis__mz__body(ptr null, ptr null)
+  call void @__quantum__qis__mz__body(ptr inttoptr (i64 1 to ptr), ptr inttoptr (i64 1 to ptr))
+  %sel = select i1 %cond, ptr null, ptr inttoptr (i64 1 to ptr)
+  %res = call i1 @__quantum__rt__read_result(ptr %sel)
+  call void @__quantum__rt__bool_record_output(i1 %res, ptr @tag)
+  ret void
+}
+"#
+        };
+
+        let module = load_module_from_ir(&context, "result_ptr_lowering", ir).unwrap();
+        assert_eq!(count_lowerable_resource_selects_and_phis(&module), 1);
+        assert!(lower_resource_selects_and_phis(&module, &target).unwrap());
+        assert_eq!(count_lowerable_resource_selects_and_phis(&module), 0);
+        ensure_static_resource_operands(&module).unwrap();
+        module.verify().unwrap();
+
+        let has_ptr_phi_or_select = module.get_functions().any(|function| {
+            function.get_basic_blocks().iter().any(|block| {
+                block.get_instructions().any(|inst| {
+                    matches!(
+                        inst.get_opcode(),
+                        InstructionOpcode::Phi | InstructionOpcode::Select
+                    ) && inst.get_type().is_pointer_type()
+                })
+            })
+        });
+        assert!(
+            !has_ptr_phi_or_select,
+            "unexpected pointer phi/select remained after lowering:\n{}",
+            module.to_string()
+        );
     }
 
     #[rstest]
@@ -3684,7 +3816,7 @@ dead:
         assert_eq!(count_record_output_calls(&module), 1);
 
         let changed = if qubit {
-            lower_qubit_selects_and_phis(&module, &target)
+            lower_resource_selects_and_phis(&module, &target)
         } else {
             lower_float_selects_and_phis(&module, &target)
         };

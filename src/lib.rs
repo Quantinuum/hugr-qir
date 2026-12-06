@@ -52,7 +52,7 @@ use crate::lower_integer_division::{
     lower_integer_division, validate_integer_division, validate_no_zero_divisors,
 };
 use crate::lower_ssa_vars::{
-    ensure_static_qubit_operands, lower_float_selects_and_phis, lower_qubit_selects_and_phis,
+    ensure_static_resource_operands, lower_float_selects_and_phis, lower_resource_selects_and_phis,
     normalize_block_names,
 };
 use crate::qir::array_codegen::{QirArrayCodegen, QirBorrowArrayCodegen, QirStaticArrayCodegen};
@@ -335,11 +335,11 @@ impl CompileArgs {
         validate_integer_division(&module)?;
         validate_no_panic(&module)?;
         let operations = validate_outputs(&module, self.max_loop_unroll)?;
-        lower_qubit_selects_and_phis(&module, &target)?;
+        lower_resource_selects_and_phis(&module, &target)?;
         lower_float_selects_and_phis(&module, &target)?;
         lower_integer_division(&module)?;
         ensure_no_loops(&module, self.max_loop_unroll)?;
-        ensure_static_qubit_operands(&module)?;
+        ensure_static_resource_operands(&module)?;
         operations.validate_required()?;
         normalize_block_names(&module);
         cleanup_module_llvm(&module, &target)?;
