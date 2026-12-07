@@ -38,7 +38,7 @@ pub mod devirtualize;
 pub mod known_nonnegative;
 mod llvm_unroll;
 pub mod lower_integer_division;
-pub mod lower_ssa_vars;
+mod lower_ssa_vars;
 pub mod qir;
 pub mod target;
 pub mod validate_outputs;

@@ -10,7 +10,7 @@
 //!
 //! # Pass design
 //!
-//! Two public entry points drive the lowering:
+//! Two entry points drive the lowering:
 //!
 //! - [`lower_resource_selects_and_phis`]: lowers qubit- and result-pointer selects
 //!   then phis, followed by LLVM `simplifycfg<no-sink-common-insts>` cleanup
@@ -66,7 +66,10 @@ enum LoweredSsaKind {
 /// These can be introduced through llvm optimizations to reduce branching.
 /// Lowers select instructions to branching + possible additional phi's,
 /// then lowers any remaining phis
-pub fn lower_resource_selects_and_phis(module: &Module, target: &TargetMachine) -> Result<bool> {
+pub(crate) fn lower_resource_selects_and_phis(
+    module: &Module,
+    target: &TargetMachine,
+) -> Result<bool> {
     verify_module(module).map_err(|err| {
         anyhow!(
             "Verification failed for input module to lower_resource_selects_and_phis pass: {err}"
@@ -96,7 +99,7 @@ pub fn lower_resource_selects_and_phis(module: &Module, target: &TargetMachine) 
 /// This is deliberately run after LLVM optimization and pointer SSA lowering.
 /// A non-constant operand at that point means that an array access or another
 /// source of dynamic resource addressing could not be made static.
-pub fn ensure_static_resource_operands(module: &Module) -> Result<()> {
+pub(crate) fn ensure_static_resource_operands(module: &Module) -> Result<()> {
     for function in module.get_functions() {
         for block in function.get_basic_blocks() {
             for inst in block.get_instructions() {
@@ -146,7 +149,10 @@ pub fn ensure_static_resource_operands(module: &Module) -> Result<()> {
 ///
 /// This follows the same lowering strategy as the resource-pointer pass, but does not
 /// run CFG simplification afterward because that can reintroduce float phis.
-pub fn lower_float_selects_and_phis(module: &Module, target: &TargetMachine) -> Result<bool> {
+pub(crate) fn lower_float_selects_and_phis(
+    module: &Module,
+    target: &TargetMachine,
+) -> Result<bool> {
     verify_module(module).map_err(|err| {
         anyhow!("Verification failed for input module to lower_float_selects_and_phis pass: {err}")
     })?;
@@ -702,7 +708,7 @@ fn block_is_prepare_module_record_final_block(block: BasicBlock) -> Result<bool>
 /// Lower all pointer-typed `select` on qubits or results to explicit control flow by introducing
 /// a then/else diamond and a merge PHI, then using phi elimination to remove phi.
 /// May introduce new phis downstream
-pub fn lower_resource_selects(
+fn lower_resource_selects(
     module: &Module,
     resource_values: &mut HashSet<ValueKey>,
 ) -> Result<bool> {
@@ -731,7 +737,7 @@ pub fn lower_resource_selects(
 }
 
 /// Lower all floating-point `select` instructions to explicit control flow.
-pub fn lower_float_selects(module: &Module) -> Result<bool> {
+fn lower_float_selects(module: &Module) -> Result<bool> {
     lower_matching_selects(
         module,
         is_lowerable_float_select,
@@ -1190,10 +1196,7 @@ fn rewrite_successor_phis_for_edge_change<'ctx>(
 }
 
 /// Lowers all phi instructions returning QUBIT* or RESULT* to control flow.
-pub fn lower_resource_phis(
-    module: &Module,
-    resource_values: &mut HashSet<ValueKey>,
-) -> Result<bool> {
+fn lower_resource_phis(module: &Module, resource_values: &mut HashSet<ValueKey>) -> Result<bool> {
     let context = module.get_context();
     let builder = context.create_builder();
     let mut changed = false;
@@ -1221,7 +1224,7 @@ pub fn lower_resource_phis(
 }
 
 /// Lowers all phi instructions returning floating-point values to control flow.
-pub fn lower_float_phis(module: &Module) -> Result<bool> {
+fn lower_float_phis(module: &Module) -> Result<bool> {
     lower_matching_phis(
         module,
         is_lowerable_float_phi,
@@ -1263,7 +1266,7 @@ fn lower_matching_phis(
     Ok(changed)
 }
 
-pub fn lower_successive_phis_in_block(
+fn lower_successive_phis_in_block(
     builder: &Builder,
     block: BasicBlock,
     phis: Vec<PhiValue>,
@@ -1429,7 +1432,7 @@ fn get_block_resource_phis<'ctx>(
 ///   If you don't duplicate, you must split edges so this is true.
 ///
 /// Returns: number of rewritten instructions.
-pub fn handle_phi_users<'ctx>(
+fn handle_phi_users<'ctx>(
     phi: PhiValue<'ctx>,
     phi_block: BasicBlock<'ctx>,
     clone_for_pred: &HashMap<BasicBlock<'ctx>, BasicBlock<'ctx>>,
@@ -2077,7 +2080,7 @@ fn normalized_synthetic_block_base_name(name: &str) -> String {
     }
 }
 
-pub fn normalize_block_names(module: &Module) -> bool {
+pub(crate) fn normalize_block_names(module: &Module) -> bool {
     let mut changed = false;
 
     for function in module.get_functions() {
@@ -2186,7 +2189,7 @@ fn duplicate_phi_tail_for_predecessor<'ctx>(
 }
 
 /// The result of rebuilding a *non-terminator* instruction.
-pub enum RebuildOutcome<'ctx> {
+enum RebuildOutcome<'ctx> {
     /// The instruction was rebuilt and produced a BasicValue (SSA value).
     Value(BasicValueEnum<'ctx>),
     /// The instruction was rebuilt but produces no value (e.g., `store`, `call void`).
@@ -2740,7 +2743,7 @@ fn redirect_edge<'ctx>(
 ///
 /// The returned `RebuildOutcome` indicates whether the rebuilt instruction produces
 /// an SSA value that should be inserted back into the remapping table.
-pub fn rebuild_inst<'ctx>(
+fn rebuild_inst<'ctx>(
     builder: &Builder<'ctx>,
     into_block: BasicBlock<'ctx>,
     inst: InstructionValue<'ctx>,
@@ -3564,6 +3567,7 @@ declare void @__quantum__qis__reset__body(%Qubit*)
                 .map(|args| args.into_iter().map(|(pos, _)| pos).collect::<Vec<_>>()),
             Some(resource_positions.to_vec())
         );
+        let _guard = crate::test::LLVM_TEST_LOCK.lock().unwrap();
         let context = Context::create();
         let ir = static_resource_operand_ir(
             function_name,
@@ -3606,6 +3610,7 @@ declare void @__quantum__qis__reset__body(%Qubit*)
                 .map(|args| args.into_iter().map(|(pos, _)| pos).collect::<Vec<_>>()),
             Some(resource_positions.to_vec())
         );
+        let _guard = crate::test::LLVM_TEST_LOCK.lock().unwrap();
         let context = Context::create();
         let ir = static_resource_operand_ir(
             function_name,
@@ -3654,6 +3659,7 @@ declare void @__quantum__qis__reset__body(%Qubit*)
                 .map(|args| args.into_iter().map(|(pos, _)| pos).collect::<Vec<_>>()),
             Some(resource_positions.to_vec())
         );
+        let _guard = crate::test::LLVM_TEST_LOCK.lock().unwrap();
         let context = Context::create();
         let ir = static_resource_operand_ir(
             function_name,
