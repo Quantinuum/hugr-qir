@@ -40,6 +40,7 @@
 //! After phi-block duplication, `DuplicationValueResolver` resolves SSA values
 //! for downstream users that referenced the now-deleted block.
 
+use crate::control_flow::CycleFreeControlFlowGraph;
 use crate::inkwell::basic_block::BasicBlock;
 use crate::inkwell::builder::Builder;
 use crate::inkwell::module::Module;
@@ -69,6 +70,7 @@ enum LoweredSsaKind {
 pub(crate) fn lower_resource_selects_and_phis(
     module: &Module,
     target: &TargetMachine,
+    max_loop_unroll: usize,
 ) -> Result<bool> {
     verify_module(module).map_err(|err| {
         anyhow!(
@@ -81,8 +83,9 @@ pub(crate) fn lower_resource_selects_and_phis(
     }
     prepare_module(module)?;
     let lowered_selects = lower_resource_selects(module, &mut resource_values)?;
-    let lowered_phis = lower_resource_phis(module, &mut resource_values)?;
-    let changed = lowered_selects || lowered_phis;
+    let lowered_phis = lower_resource_phis(module, &mut resource_values, max_loop_unroll)?;
+    // CFG simplification removes any tracked phis in unreachable blocks.
+    let changed = lowered_selects || lowered_phis || !resource_values.is_empty();
     if changed {
         simp_cfg(module, target)?;
         // `simplifycfg` can (legally) move/duplicate the final record-output block.
@@ -1196,14 +1199,22 @@ fn rewrite_successor_phis_for_edge_change<'ctx>(
 }
 
 /// Lowers all phi instructions returning QUBIT* or RESULT* to control flow.
-fn lower_resource_phis(module: &Module, resource_values: &mut HashSet<ValueKey>) -> Result<bool> {
+fn lower_resource_phis(
+    module: &Module,
+    resource_values: &mut HashSet<ValueKey>,
+    max_loop_unroll: usize,
+) -> Result<bool> {
+    if resource_values.is_empty() {
+        return Ok(false);
+    }
+
     let context = module.get_context();
     let builder = context.create_builder();
     let mut changed = false;
     for func in module.get_functions() {
-        let mut block_opt = func.get_first_basic_block();
-        while let Some(block) = block_opt {
-            block_opt = block.get_next_basic_block();
+        let graph = CycleFreeControlFlowGraph::new(func, max_loop_unroll)?;
+        // Tail duplication rebuilds non-phi tails and adds helper phis in downstream blocks.
+        for block in graph.topological_blocks() {
             let phi_candidates = get_block_resource_phis(block, resource_values);
             if phi_candidates.is_empty() {
                 continue;
@@ -3204,6 +3215,7 @@ fn sorted_clone_entries<'ctx>(
 #[cfg(test)]
 mod test {
     use super::*;
+    use crate::DEFAULT_MAX_LOOP_UNROLL;
     use crate::inkwell::context::Context;
     use crate::inkwell::memory_buffer::MemoryBuffer;
     use insta::assert_snapshot;
@@ -3474,7 +3486,7 @@ entry:
         let tm = default_target_machine();
         assert_lowering_fixture(
             fixture,
-            |module| lower_resource_selects_and_phis(module, &tm),
+            |module| lower_resource_selects_and_phis(module, &tm, DEFAULT_MAX_LOOP_UNROLL),
             count_lowerable_resource_selects_and_phis,
             "qubit select or phi",
             "lowered_qubit_selects_and_phis",
@@ -3535,7 +3547,7 @@ declare void @__quantum__qis__reset__body(%Qubit*)
         .unwrap();
 
         let tm = default_target_machine();
-        let err = lower_resource_selects_and_phis(&module, &tm)
+        let err = lower_resource_selects_and_phis(&module, &tm, DEFAULT_MAX_LOOP_UNROLL)
             .unwrap_err()
             .to_string();
         assert!(
@@ -3733,7 +3745,9 @@ entry:
 
         let module = load_module_from_ir(&context, "result_ptr_lowering", ir).unwrap();
         assert_eq!(count_lowerable_resource_selects_and_phis(&module), 1);
-        assert!(lower_resource_selects_and_phis(&module, &target).unwrap());
+        assert!(
+            lower_resource_selects_and_phis(&module, &target, DEFAULT_MAX_LOOP_UNROLL).unwrap()
+        );
         assert_eq!(count_lowerable_resource_selects_and_phis(&module), 0);
         ensure_static_resource_operands(&module).unwrap();
         module.verify().unwrap();
@@ -3753,6 +3767,80 @@ entry:
             "unexpected pointer phi/select remained after lowering:\n{}",
             module.to_string()
         );
+    }
+
+    #[test]
+    fn lowers_result_phi_when_its_read_block_appears_first() {
+        let _guard = crate::test::LLVM_TEST_LOCK.lock().unwrap();
+        let context = Context::create();
+        let target = default_target_machine();
+        let ir = r#"
+declare void @__quantum__qis__mz__body(ptr, ptr writeonly)
+declare i1 @__quantum__rt__read_result(ptr readonly)
+
+define i1 @main(i1 %cond) {
+entry:
+  br i1 %cond, label %left, label %right
+
+left:
+  call void @__quantum__qis__mz__body(ptr null, ptr null)
+  br label %choose
+
+right:
+  call void @__quantum__qis__mz__body(ptr null, ptr inttoptr (i64 1 to ptr))
+  br label %choose
+
+read:
+  %bit = call i1 @__quantum__rt__read_result(ptr %which)
+  ret i1 %bit
+
+choose:
+  %which = phi ptr [null, %left], [inttoptr (i64 1 to ptr), %right]
+  br label %read
+}
+"#;
+
+        let module = load_module_from_ir(&context, "result_phi_block_order", ir).unwrap();
+        assert_eq!(count_lowerable_resource_selects_and_phis(&module), 1);
+        assert!(
+            lower_resource_selects_and_phis(&module, &target, DEFAULT_MAX_LOOP_UNROLL).unwrap()
+        );
+        ensure_static_resource_operands(&module).unwrap();
+        assert_eq!(count_lowerable_resource_selects_and_phis(&module), 0);
+    }
+
+    #[test]
+    fn removes_result_phi_in_unreachable_cycle() {
+        let _guard = crate::test::LLVM_TEST_LOCK.lock().unwrap();
+        let context = Context::create();
+        let target = default_target_machine();
+        let ir = r#"
+declare i1 @__quantum__rt__read_result(ptr readonly)
+
+define void @main() {
+entry:
+  ret void
+
+dead_left:
+  br label %dead_merge
+
+dead_right:
+  br label %dead_merge
+
+dead_merge:
+  %which = phi ptr [null, %dead_left], [inttoptr (i64 1 to ptr), %dead_right]
+  call i1 @__quantum__rt__read_result(ptr %which)
+  br label %dead_left
+}
+"#;
+
+        let module = load_module_from_ir(&context, "result_phi_dead_cycle", ir).unwrap();
+        assert_eq!(count_lowerable_resource_selects_and_phis(&module), 1);
+        assert!(
+            lower_resource_selects_and_phis(&module, &target, DEFAULT_MAX_LOOP_UNROLL).unwrap()
+        );
+        ensure_static_resource_operands(&module).unwrap();
+        assert_eq!(count_lowerable_resource_selects_and_phis(&module), 0);
     }
 
     #[rstest]
@@ -3822,7 +3910,7 @@ dead:
         assert_eq!(count_record_output_calls(&module), 1);
 
         let changed = if qubit {
-            lower_resource_selects_and_phis(&module, &target)
+            lower_resource_selects_and_phis(&module, &target, DEFAULT_MAX_LOOP_UNROLL)
         } else {
             lower_float_selects_and_phis(&module, &target)
         };

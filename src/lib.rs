@@ -335,7 +335,7 @@ impl CompileArgs {
         validate_integer_division(&module)?;
         validate_no_panic(&module)?;
         let operations = validate_outputs(&module, self.max_loop_unroll)?;
-        lower_resource_selects_and_phis(&module, &target)?;
+        lower_resource_selects_and_phis(&module, &target, self.max_loop_unroll)?;
         lower_float_selects_and_phis(&module, &target)?;
         lower_integer_division(&module)?;
         ensure_no_loops(&module, self.max_loop_unroll)?;
