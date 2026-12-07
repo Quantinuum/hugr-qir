@@ -31,7 +31,7 @@ systems with `hugr-qir`.
 | Recursive functions or loops within `@guppy.comptime`              | ✅      | As long as Guppy compilation succeeds                                                                        |
 | Recursive functions or loops within `@guppy`                       | *️⃣       | Loops must have a fixed upper bound and be fully unrolled; the default limit is 800 iterations               |
 | `Stack` and `Queue`                                                | *️⃣       | Fixed operation sequences are supported when their internal storage and control flow can be fully simplified |
-| `PriorityQueue`                                                    | ❌      | Its internal storage cannot currently be removed completely                                                  |
+| `PriorityQueue`                                                    | *️⃣       | Some fixed push/pop sequences compile with Guppylang 1.3.0 when the compiler can fully unroll the heap loops and eliminate potential panics. |
 | `exit` and `panic`                                                 | ❌      | Early exit is unsupported on H2                                                                              |
 | RNG: `shuffle`                                                     | ❌      | Its array accesses cannot be made static                                                                     |
 | RNG: `random(_clifford)_angle`, `random_float`                     | ❌      | Dynamic floating-point values are unsupported on H2                                                          |
