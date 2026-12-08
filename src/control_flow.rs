@@ -61,6 +61,13 @@ impl<'ctx> CycleFreeControlFlowGraph<'ctx> {
     pub fn required_on_return_paths(&self) -> Vec<bool> {
         required_blocks(&self.successors, &self.order, self.blocks.len())
     }
+
+    /// Visit reachable LLVM blocks in topological order, excluding the synthetic exit.
+    pub fn topological_blocks(&self) -> impl Iterator<Item = BasicBlock<'ctx>> + '_ {
+        self.order
+            .iter()
+            .filter_map(|&index| self.blocks.get(index).copied())
+    }
 }
 
 fn reachable_topological_order(successors: &[Vec<usize>]) -> Option<(Vec<bool>, Vec<usize>)> {

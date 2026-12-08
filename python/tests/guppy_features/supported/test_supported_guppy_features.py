@@ -1,7 +1,9 @@
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
 from hugr_qir.hugr_to_qir import to_qir_str
+from packaging.version import Version
 from pytest_snapshot.plugin import Snapshot
 
 from tests.conftest import (
@@ -29,3 +31,15 @@ def test_supported_guppy_features(guppy_file: Path, snapshot: Snapshot) -> None:
             qir,
             str(Path(guppy_file.stem).with_suffix(".ll")),
         )
+
+
+@pytest.mark.skipif(
+    Version(version("guppylang")) < Version("1.3"),
+    reason="This priority queue example requires Guppylang 1.3 or newer",
+)
+def test_priority_queue_compiles() -> None:
+    guppy_file = (
+        GUPPY_EXAMPLES_DIR / "guppy-features/unsupported/collections-priority-queue.py"
+    )
+    hugr_bin = guppy_to_hugr_binary(guppy_file)
+    to_qir_str(hugr_bin, validate_qir=True)
