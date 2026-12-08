@@ -210,6 +210,7 @@ fn emit_qis_read_result<'c, H: HugrView<Node = Node>>(
         .bool_type()
         .fn_type(&[result.get_type().into()], false);
     let read_result_func = context.get_extern_func("__quantum__rt__read_result", read_result_t)?;
+    read_result_func.add_attribute(AttributeLoc::Return, qir_enum_attribute(iw_ctx, "noundef")?);
     read_result_func.add_attribute(
         AttributeLoc::Param(0),
         qir_enum_attribute(iw_ctx, "readonly")?,

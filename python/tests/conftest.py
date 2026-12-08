@@ -5,16 +5,18 @@ import pytest
 from click.testing import CliRunner
 from hugr_qir.cli import hugr_qir
 
-from tests.hugr_generation import GuppyExample, generate_guppy_example_dict
+from tests.hugr_generation import (
+    GUPPY_EXAMPLES_DIR,
+    GUPPY_EXAMPLES_DIR_WASM,
+    GuppyExample,
+    generate_guppy_example_dict,
+)
 
 TEST_VERSION_OVERRIDE = "X.Y.Z"
 os.environ["HUGR_QIR_VERSION_TEST_OVERRIDE"] = "true"
 
-GUPPY_EXAMPLES_DIR = Path(__file__).parent / "../../guppy_examples"
-GUPPY_EXAMPLES_DIR_GENERAL = Path(__file__).parent / "../../guppy_examples/general"
-GUPPY_EXAMPLES_DIR_QHO = (
-    Path(__file__).parent / "../../guppy_examples/quantinuum-hardware-only"
-)
+GUPPY_EXAMPLES_DIR_GENERAL = GUPPY_EXAMPLES_DIR / "general"
+GUPPY_EXAMPLES_DIR_QHO = GUPPY_EXAMPLES_DIR / "quantinuum-hardware-only"
 TEST_DIR = Path(__file__).parent
 SNAPSHOT_DIR = TEST_DIR / "snapshots"
 
@@ -36,14 +38,21 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def get_guppy_files() -> list[Path]:
-    guppy_dir_runable = Path(GUPPY_EXAMPLES_DIR_GENERAL)
-    guppy_dir_unrunable = Path(GUPPY_EXAMPLES_DIR_QHO)
-    return list(guppy_dir_runable.glob("*.py")) + list(guppy_dir_unrunable.glob("*.py"))
+    return [
+        path
+        for directory in (
+            GUPPY_EXAMPLES_DIR_GENERAL,
+            GUPPY_EXAMPLES_DIR_QHO,
+            GUPPY_EXAMPLES_DIR_WASM,
+        )
+        for path in directory.glob("*.py")
+    ]
 
 
 def cli_on_hugr(hugr_file: Path, *args: str) -> None:
     runner = CliRunner()
-    runner.invoke(hugr_qir, [str(hugr_file), *[str(arg) for arg in args]])
+    result = runner.invoke(hugr_qir, [str(hugr_file), *args])
+    assert result.exit_code == 0, result.output
 
 
 @pytest.fixture

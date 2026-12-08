@@ -5,6 +5,11 @@ on:
     branches:
       - '*'
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy the docs built from main to GitHub Pages
+        type: boolean
+        default: false
   push:
     branches:
       - 'docs/*'
@@ -24,6 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'refs/heads/main' || '' }}
           fetch-depth: "0"
           submodules: recursive
       - name: Run sccache-cache
@@ -53,6 +59,8 @@ jobs:
         with:
           path: docs/_build/html/
       - name: Deploy to GitHub Pages
-        if: github.event_name == 'release'
+        if: >-
+          github.event_name == 'release' ||
+          (github.event_name == 'workflow_dispatch' && inputs.deploy)
         id: deployment
         uses: actions/deploy-pages@v5

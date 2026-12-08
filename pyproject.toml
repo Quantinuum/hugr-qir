@@ -34,6 +34,7 @@ docs = [
     "sphinx>=8,<10",
     "sphinx-autodoc-typehints<3.18",
     "sphinx-copybutton>=0.5.2,<1",
+    "sphinx-design>=0.7,<1",
     "sphinxcontrib-googleanalytics>=0.5",
     "sphinx-click>=6.2.0",
     "sphinx-reredirects>=0.1.6,<2",
@@ -94,6 +95,7 @@ build = "cp312-*"
 build-frontend = "build[uv]"
 skip = "*-win32 *-manylinux_i686 *-musllinux*"
 manylinux-x86_64-image = "manylinux_2_34"
+manylinux-aarch64-image = "manylinux_2_34"
 test-groups = ["dev"]
 test-sources = ["python/tests", "guppy_examples"]
 test-command = "pytest python/tests"
@@ -108,15 +110,13 @@ LLVM_SYS_211_PREFIX = '/host${HUGRENV_PATH}'
 environment-pass = ["HUGRENV_PATH", "LLVM_SYS_211_PREFIX"]
 before-all = [
     'dnf install libffi-devel -y',
-    'curl -LO https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init',
-    'curl -LO https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init.sha256',
+    'rustup_base_url="https://static.rust-lang.org/rustup/dist/$(uname -m)-unknown-linux-gnu"',
+    'curl -fLO "$rustup_base_url/rustup-init"',
+    'curl -fLO "$rustup_base_url/rustup-init.sha256"',
     'sha256sum -c rustup-init.sha256',
     'chmod +x rustup-init',
     './rustup-init -y --profile minimal --default-toolchain stable --no-modify-path',
     'rustc --version',
-    'curl -LO https://github.com/llvm/llvm-project/releases/download/llvmorg-14.0.6/clang+llvm-14.0.6-x86_64-linux-gnu-rhel-8.4.tar.xz',
-    'mkdir -p /tmp/llvm',
-    'tar xf clang+llvm-14.0.6-x86_64-linux-gnu-rhel-8.4.tar.xz -C /tmp/llvm --strip-components=1',
 ]
 repair-wheel-command = [
     'auditwheel repair -w {dest_dir} {wheel}',
