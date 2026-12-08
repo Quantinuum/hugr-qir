@@ -258,6 +258,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "capnp"
+version = "0.28.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0afdbf49974e88c2f8f07c9f5e45117f79771bc9e7870c9963b22ec7ad709262"
+dependencies = [
+ "embedded-io",
+]
+
+[[package]]
 name = "cc"
 version = "1.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -851,14 +860,30 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c9356095b4b41197bba32173600e1582792cda618f65d12f68e2e77d273413c5"
 
 [[package]]
+name = "html-escape"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d45ed4d99334da2a2f221504e8ffc8ad09baf2a452b154465a976bfde697b004"
+
+[[package]]
 name = "hugr"
 version = "0.30.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "12cda643566bf325b7ed21e9a762bc6cf80c03216de61060ec0514f61c254b34"
 dependencies = [
- "hugr-core",
+ "hugr-core 0.30.3",
  "hugr-llvm",
- "hugr-model",
+ "hugr-model 0.30.3",
+]
+
+[[package]]
+name = "hugr"
+version = "0.31.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3b40de0820a9cc2c8be05583057d0aa8d87a0a98ab3aed43d72521c64d843b41"
+dependencies = [
+ "hugr-core 0.31.1",
+ "hugr-model 0.31.1",
 ]
 
 [[package]]
@@ -872,11 +897,33 @@ dependencies = [
  "clap-verbosity-flag",
  "clio",
  "derive_more 2.1.1",
- "hugr",
+ "hugr 0.30.2",
  "schemars 1.2.2",
  "serde",
  "serde_json",
- "tabled",
+ "tabled 0.21.0",
+ "thiserror 2.0.20",
+ "tracing",
+ "tracing-subscriber",
+ "walkdir",
+]
+
+[[package]]
+name = "hugr-cli"
+version = "0.31.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3220b8895a29c0d603757f33ec6dbc5e294397d53cb02b7061df0774f0c22da5"
+dependencies = [
+ "anyhow",
+ "clap",
+ "clap-verbosity-flag",
+ "clio",
+ "derive_more 2.1.1",
+ "hugr 0.31.1",
+ "schemars 1.2.2",
+ "serde",
+ "serde_json",
+ "tabled 0.22.0",
  "thiserror 2.0.20",
  "tracing",
  "tracing-subscriber",
@@ -895,8 +942,8 @@ dependencies = [
  "derive_more 2.1.1",
  "downcast-rs",
  "enum_dispatch",
- "html-escape",
- "hugr-model",
+ "html-escape 0.2.15",
+ "hugr-model 0.30.3",
  "indexmap 2.14.0",
  "itertools 0.15.0",
  "ordered-float",
@@ -905,6 +952,42 @@ dependencies = [
  "portgraph",
  "regex",
  "relrc",
+ "rustc-hash",
+ "schemars 1.2.2",
+ "semver",
+ "serde",
+ "serde_json",
+ "serde_with",
+ "smallvec",
+ "smol_str",
+ "static_assertions",
+ "strum",
+ "thiserror 2.0.20",
+ "tracing",
+ "typetag",
+ "zstd 0.14.3",
+]
+
+[[package]]
+name = "hugr-core"
+version = "0.31.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e1272c5344f3a56b19fa9a017e1d134cad154721045dedd7156ff04b11f4c4a"
+dependencies = [
+ "base64 0.23.1",
+ "delegate",
+ "derive_more 2.1.1",
+ "downcast-rs",
+ "enum_dispatch",
+ "html-escape 0.3.1",
+ "hugr-model 0.31.1",
+ "indexmap 2.14.0",
+ "itertools 0.15.0",
+ "ordered-float",
+ "pastey",
+ "petgraph",
+ "portgraph",
+ "regex",
  "rustc-hash",
  "schemars 1.2.2",
  "semver",
@@ -931,7 +1014,7 @@ dependencies = [
  "cc",
  "delegate",
  "derive_more 2.1.1",
- "hugr-core",
+ "hugr-core 0.30.3",
  "inkwell",
  "insta",
  "itertools 0.15.0",
@@ -950,7 +1033,29 @@ checksum = "1b60176a5fc54c266a752df5a800c06788b562634a6bc57406f5df372aea45a6"
 dependencies = [
  "base64 0.23.1",
  "bumpalo",
- "capnp",
+ "capnp 0.27.1",
+ "derive_more 2.1.1",
+ "indexmap 2.14.0",
+ "itertools 0.15.0",
+ "ordered-float",
+ "pest",
+ "pest_derive",
+ "pretty",
+ "rustc-hash",
+ "semver",
+ "smol_str",
+ "thiserror 2.0.20",
+]
+
+[[package]]
+name = "hugr-model"
+version = "0.31.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d54e6b21d867f165a32ef2fb5c0de9f719e7083ae015fe232ae37c6a303e380"
+dependencies = [
+ "base64 0.23.1",
+ "bumpalo",
+ "capnp 0.28.4",
  "derive_more 2.1.1",
  "indexmap 2.14.0",
  "itertools 0.15.0",
@@ -972,9 +1077,9 @@ dependencies = [
  "clap",
  "clap-verbosity-flag",
  "clio",
- "hugr",
- "hugr-cli",
- "hugr-core",
+ "hugr 0.30.2",
+ "hugr-cli 0.31.1",
+ "hugr-core 0.30.3",
  "hugr-llvm",
  "insta",
  "itertools 0.15.0",
@@ -2083,7 +2188,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b5dc662e6da844ad6e428ad16b57967c9d33c82e16bb1c258326c0c078605dff"
 dependencies = [
  "papergrid",
- "tabled_derive",
+ "tabled_derive 0.11.0",
+ "testing_table",
+]
+
+[[package]]
+name = "tabled"
+version = "0.22.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2d2596a104db1900b943f97d793a6c99addca918c4525c999f751a0f17d472eb"
+dependencies = [
+ "papergrid",
+ "tabled_derive 0.12.0",
  "testing_table",
 ]
 
@@ -2095,6 +2211,18 @@ checksum = "0ea5d1b13ca6cff1f9231ffd62f15eefd72543dab5e468735f1a456728a02846"
 dependencies = [
  "heck",
  "proc-macro-error2",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "tabled_derive"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7dca1937322a1e892b1a65f6a6736183bb0a29d3b4234d1d53bc436dff9beb76"
+dependencies = [
+ "heck",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -2243,8 +2371,8 @@ dependencies = [
  "delegate",
  "derive_more 2.1.1",
  "fxhash",
- "hugr",
- "hugr-core",
+ "hugr 0.30.2",
+ "hugr-core 0.30.3",
  "indexmap 2.14.0",
  "itertools 0.15.0",
  "lazy_static",
@@ -2291,9 +2419,9 @@ dependencies = [
  "clap",
  "delegate",
  "derive_more 2.1.1",
- "hugr",
- "hugr-cli",
- "hugr-core",
+ "hugr 0.30.2",
+ "hugr-cli 0.30.2",
+ "hugr-core 0.30.3",
  "indexmap 2.14.0",
  "itertools 0.15.0",
  "lazy_static",
