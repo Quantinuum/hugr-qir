@@ -138,17 +138,13 @@ to the static operations required by H2 QIR.
 :language: python
 ```
 
-## Unsupported: priority queue
+(priority-queues)=
+## Priority queues
 
-`PriorityQueue` currently leaves unsupported internal storage even for a fixed
-sequence of operations.
+Some fixed `PriorityQueue` push/pop sequences compile with Guppylang 1.3.0 when
+the compiler can fully unroll the heap loops and eliminate potential panics.
+This example uses three entries with fixed priorities and pops each in turn.
 
 ```{literalinclude} ../../../guppy_examples/guppy-features/unsupported/collections-priority-queue.py
 :language: python
-```
-
-Example error:
-
-```{literalinclude} ../../../python/tests/snapshots/unsupported/collections-priority-queue.error
-:language: text
 ```
