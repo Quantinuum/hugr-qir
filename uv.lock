@@ -487,14 +487,11 @@ wheels = [
 
 [[package]]
 name = "click"
-version = "8.4.2"
+version = "8.5.1"
 source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "colorama", marker = "sys_platform == 'win32'" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/76/d4/81420972a676e8ffea40450d8c8c92943e7218a78fe9b64359836cc9876b/click-8.4.2.tar.gz", hash = "sha256:9a6cea6e60b17ebe0a44c5cc636d94f09bd66142c1cd7d8b4cd731c4917a15f6", size = 338000, upload-time = "2026-06-24T17:45:15.148Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/45/37/edbf1b0707709013c0cf2e8317e03d97ed29bf4cac709fe328904ae92a38/click-8.5.1.tar.gz", hash = "sha256:9bbfada76703fd1d784b83eea012e3e8c6a001a876543ef104fa56aaaeb072b4", size = 399151, upload-time = "2026-11-06T17:37:01.021Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fb/e2/79c688af8b210d232694e31e59da9f6ec747bae31c3f5946e4e9b98860d5/click-8.4.2-py3-none-any.whl", hash = "sha256:e6f9f66136c816745b9d65817da91d61d957fb16e02e4dcd0552553c5a197b76", size = 119243, upload-time = "2026-06-24T17:45:13.73Z" },
+    { url = "https://files.pythonhosted.org/packages/31/7d/164b7ffc8624fe9efb4221bf9af485d5c1e41b9ae118045d2b6dc5457d8b/click-8.5.1-py3-none-any.whl", hash = "sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37", size = 126163, upload-time = "2026-11-06T17:36:59.287Z" },
 ]
 
 [[package]]
@@ -977,7 +974,7 @@ examples = [
 
 [package.metadata]
 requires-dist = [
-    { name = "click", specifier = ">=8.3.1,<8.5.0" },
+    { name = "click", specifier = ">=8.3.1,<8.6.0" },
     { name = "guppylang", specifier = ">=1.0.1,<2.0.0" },
     { name = "hugr", specifier = ">=0.18.3" },
     { name = "pyqir", specifier = ">=0.12.5" },
@@ -1010,7 +1007,7 @@ docs = [
 ]
 examples = [
     { name = "jupyterlab", specifier = ">=4.5.3" },
-    { name = "qnexus", specifier = ">=0.48,<0.52" },
+    { name = "qnexus", specifier = ">=0.48,<0.53" },
 ]
 
 [[package]]
@@ -2667,7 +2664,7 @@ wheels = [
 
 [[package]]
 name = "qnexus"
-version = "0.51.4"
+version = "0.52.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -2682,11 +2679,12 @@ dependencies = [
     { name = "pytket" },
     { name = "quantinuum-schemas" },
     { name = "rich" },
+    { name = "selene-formats" },
     { name = "websockets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8e/18/e6a5f57fa2fcb185066f339e3ce870890cf81cf134b8aa62589b3309f401/qnexus-0.51.4.tar.gz", hash = "sha256:d380c4f1f2e82d50e9d8232dc111fd6f7226436d8aa7ff214e47ddac5889e372", size = 426656, upload-time = "2026-11-09T18:03:42.422Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/75/cd/a7aaeed91f0119a63ef720faaac41f7e8c49fa9497d69602252016664170/qnexus-0.52.0.tar.gz", hash = "sha256:8a7bfaa34149403dc8b15e9e5162ccb9f385c59c9805a4c8735d21932696488a", size = 457190, upload-time = "2026-11-30T16:23:49.338Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9b/20/cc3c9815cccd02377fff6d5927c609c2d2a3929a84a97bc25822051366f4/qnexus-0.51.4-py3-none-any.whl", hash = "sha256:97139e3a14d3d857696c969fc16757e154f0d909fb931af6fa40518088aedf45", size = 84589, upload-time = "2026-11-09T18:03:40.956Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/03/d3fa5c9d5d964039229d57dd41043d731cc97fff8cdceff320bfe7b79dba/qnexus-0.52.0-py3-none-any.whl", hash = "sha256:87e331cf5d7208913c23c678776a1ef29ce492d162e7e5edec542fcc6f8ab9ed", size = 83545, upload-time = "2026-11-30T16:23:47.99Z" },
 ]
 
 [[package]]
@@ -2716,14 +2714,14 @@ wheels = [
 
 [[package]]
 name = "quantinuum-sphinx"
-version = "1.12.1"
+version = "1.13.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "furo" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2c/4b/462d0630734503edbf472e23234bc936d3eb59e8e71f9b7048963e9b384d/quantinuum_sphinx-1.12.1.tar.gz", hash = "sha256:1b3881472e2cb9a70051d57c665df6a89526dac2a3cf8add4d8d329fb5e9c85f", size = 210090, upload-time = "2026-09-23T09:56:30.964Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/30/16/d9ac2bf85c77f5f4fdd0f590a64e3671bd340973432234522ff008bb8e63/quantinuum_sphinx-1.13.0.tar.gz", hash = "sha256:edc0166843f42ffd29570ee80d48c6b5590479870f5efb0076e2e5a9007ce070", size = 210168, upload-time = "2026-11-27T16:34:29.581Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4b/17/5a7996d32eff62c6f74d13a7d43904096171c4703bdb3402a4e256b424cd/quantinuum_sphinx-1.12.1-py3-none-any.whl", hash = "sha256:f332b3ad0a3692792c18271a9a6f33e68230b85adcf4d2e6a1c94552e6070483", size = 212850, upload-time = "2026-09-23T09:56:29.557Z" },
+    { url = "https://files.pythonhosted.org/packages/f8/8f/eb174172c4cc6f401f797fc187cae0ef9afdba4b7d353d237e760483ee97/quantinuum_sphinx-1.13.0-py3-none-any.whl", hash = "sha256:9040ccf78a664b221fd42237a873ca669b9cb6ffff8da9f7512966bd15f51216", size = 212914, upload-time = "2026-11-27T16:34:28.545Z" },
 ]
 
 [[package]]
