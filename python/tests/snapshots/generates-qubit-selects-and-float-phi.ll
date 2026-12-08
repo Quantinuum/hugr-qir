@@ -288,23 +288,23 @@ __prepare_module_record_output_final:             ; preds = %cond_485_case_1.dup
   %phi.calluser.edge1372 = phi i1 [ %48, %cond_485_case_1.dup ], [ %57, %cond_485_case_1.dup1360 ], [ %37, %cond_485_case_1.dup1361 ], [ %54, %cond_485_case_1.dup1362 ], [ %34, %cond_485_case_1.dup1363 ], [ %28, %cond_485_case_1.dup1364 ], [ %51, %cond_485_case_1.dup1365 ], [ %31, %cond_485_case_1.dup1366 ]
   %phi.calluser.edge1371 = phi i1 [ %47, %cond_485_case_1.dup ], [ %56, %cond_485_case_1.dup1360 ], [ %36, %cond_485_case_1.dup1361 ], [ %53, %cond_485_case_1.dup1362 ], [ %33, %cond_485_case_1.dup1363 ], [ %27, %cond_485_case_1.dup1364 ], [ %50, %cond_485_case_1.dup1365 ], [ %30, %cond_485_case_1.dup1366 ]
   %phi.edge1367 = phi i64 [ %46, %cond_485_case_1.dup ], [ %46, %cond_485_case_1.dup1360 ], [ %26, %cond_485_case_1.dup1361 ], [ %46, %cond_485_case_1.dup1362 ], [ %26, %cond_485_case_1.dup1363 ], [ %26, %cond_485_case_1.dup1364 ], [ %46, %cond_485_case_1.dup1365 ], [ %26, %cond_485_case_1.dup1366 ]
-  call void @__quantum__rt__bool_record_output(i1 %0, ptr noundef nonnull @0)
+  call void @__quantum__rt__bool_record_output(i1 noundef %0, ptr noundef nonnull @0)
   call void @__quantum__rt__bool_record_output(i1 noundef %1, ptr noundef nonnull @1)
-  call void @__quantum__rt__bool_record_output(i1 %phi.edge, ptr noundef nonnull @2)
-  call void @__quantum__rt__bool_record_output(i1 %phi.edge1256, ptr noundef nonnull @3)
-  call void @__quantum__rt__bool_record_output(i1 %phi.edge1257, ptr noundef nonnull @4)
-  call void @__quantum__rt__bool_record_output(i1 %phi.edge1258, ptr noundef nonnull @5)
-  call void @__quantum__rt__int_record_output(i64 %"81_2.0", ptr noundef nonnull @6)
-  call void @__quantum__rt__int_record_output(i64 %phi.edge1367, ptr noundef nonnull @7)
-  call void @__quantum__rt__bool_record_output(i1 %phi.calluser.edge1372, ptr noundef nonnull @8)
-  call void @__quantum__rt__bool_record_output(i1 %phi.calluser.edge1371, ptr noundef nonnull @9)
-  call void @__quantum__rt__bool_record_output(i1 %phi.calluser.edge1373, ptr noundef nonnull @10)
+  call void @__quantum__rt__bool_record_output(i1 noundef %phi.edge, ptr noundef nonnull @2)
+  call void @__quantum__rt__bool_record_output(i1 noundef %phi.edge1256, ptr noundef nonnull @3)
+  call void @__quantum__rt__bool_record_output(i1 noundef %phi.edge1257, ptr noundef nonnull @4)
+  call void @__quantum__rt__bool_record_output(i1 noundef %phi.edge1258, ptr noundef nonnull @5)
+  call void @__quantum__rt__int_record_output(i64 noundef %"81_2.0", ptr noundef nonnull @6)
+  call void @__quantum__rt__int_record_output(i64 noundef %phi.edge1367, ptr noundef nonnull @7)
+  call void @__quantum__rt__bool_record_output(i1 noundef %phi.calluser.edge1372, ptr noundef nonnull @8)
+  call void @__quantum__rt__bool_record_output(i1 noundef %phi.calluser.edge1371, ptr noundef nonnull @9)
+  call void @__quantum__rt__bool_record_output(i1 noundef %phi.calluser.edge1373, ptr noundef nonnull @10)
   ret void
 }
 
 declare void @__quantum__qis__mz__body(ptr, ptr writeonly) local_unnamed_addr #1
 
-declare i1 @__quantum__rt__read_result(ptr readonly) local_unnamed_addr
+declare noundef i1 @__quantum__rt__read_result(ptr readonly) local_unnamed_addr
 
 declare void @__quantum__qis__phasedx__body(double, double, ptr) local_unnamed_addr
 

@@ -11,7 +11,6 @@ from guppylang.std.quantum import measure
 @no_type_check
 def main() -> None:
     output("q", measure(qubit()).read())
-    # The heap's data-dependent internal loops cannot be fully unrolled for QIR.
     queue = empty_priority_queue[int, 4]()
     queue.push(30, 3)
     queue.push(10, 1)

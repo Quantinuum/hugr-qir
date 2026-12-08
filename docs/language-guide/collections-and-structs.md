@@ -30,7 +30,10 @@ which H2 QIR cannot represent. Compilation fails when that state cannot be
 removed. Calling `discard_empty()` is still required for ownership checking, but
 does not by itself make a collection suitable for QIR.
 
-`PriorityQueue` is currently unsupported, including for simple fixed sequences.
+With Guppylang 1.3.0, some fixed `PriorityQueue` push/pop sequences compile when
+the compiler can fully unroll the heap loops and eliminate potential panics.
+See the {ref}`priority queue example <priority-queues>`.
+
 Use a direct fixed-size array, tuple, struct, or individual variables when a
 collection cannot be simplified.
 
