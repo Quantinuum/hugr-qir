@@ -32,6 +32,6 @@ wasmparser = { version = "0.263", default-features = false }
 
 [dev-dependencies]
 insta = "1.47"
-rstest = "0.28.0"
+rstest = "0.29.1"
 serde = { version = "1.0", features = ["derive"] }
 typetag = "0.2"
