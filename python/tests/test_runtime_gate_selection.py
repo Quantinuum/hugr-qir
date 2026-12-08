@@ -23,7 +23,7 @@ def runtime_gate_selection() -> None:
     condition1 = measure(control1).read()
 
     # This conditional produces qubit selects or phis that require the later
-    # simplifycfg cleanup in lower_qubit_selects_and_phis.
+    # simplifycfg cleanup in lower_resource_selects_and_phis.
     if condition0 and condition1:
         x(q2)
     elif condition0:

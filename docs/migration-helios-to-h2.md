@@ -106,9 +106,10 @@ compiler can identify each qubit access. The
 Collections follow the same principle. Fixed sequences of operations on `Stack`
 and `Queue` can be simplified during compilation, but their
 {download}`runtime-dependent state <../guppy_examples/guppy-features/unsupported/collections-stack-runtime-state.py>`
-may require storage or addressing that H2 does not support. `PriorityQueue` is
-currently
-{download}`unsupported even with a fixed sequence <../guppy_examples/guppy-features/unsupported/collections-priority-queue.py>`.
+may require storage or addressing that H2 does not support. With Guppylang 1.3.0,
+some fixed {ref}`priority queue push/pop sequences <priority-queues>`
+compile when the compiler can fully unroll the heap loops and eliminate potential
+panics.
 Fixed-size arrays, tuples, structs, or individual variables can be alternatives
 where practical.
 
