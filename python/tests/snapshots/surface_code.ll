@@ -485,7 +485,7 @@ declare void @__quantum__qis__mz__body(ptr, ptr writeonly) local_unnamed_addr #2
 
 declare void @__quantum__qis__reset__body(ptr) local_unnamed_addr
 
-declare i1 @__quantum__rt__read_result(ptr readonly) local_unnamed_addr
+declare noundef i1 @__quantum__rt__read_result(ptr readonly) local_unnamed_addr
 
 declare void @update_pfu(i64) local_unnamed_addr #1
 

@@ -211,7 +211,7 @@ __prepare_module_record_output_final:             ; preds = %bb2
 
 declare void @__quantum__qis__mz__body(ptr, ptr writeonly) local_unnamed_addr #1
 
-declare i1 @__quantum__rt__read_result(ptr readonly) local_unnamed_addr
+declare noundef i1 @__quantum__rt__read_result(ptr readonly) local_unnamed_addr
 
 declare void @__quantum__qis__phasedx__body(double, double, ptr) local_unnamed_addr
 

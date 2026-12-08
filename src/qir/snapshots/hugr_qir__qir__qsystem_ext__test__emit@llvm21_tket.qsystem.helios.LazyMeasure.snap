@@ -21,7 +21,7 @@ declare ptr @__QIR__CONV_Qubit_TO_Result(ptr)
 
 declare void @__quantum__qis__mz__body(ptr, ptr writeonly) #0
 
-declare i1 @__quantum__rt__read_result(ptr readonly)
+declare noundef i1 @__quantum__rt__read_result(ptr readonly)
 
 attributes #0 = { "irreversible" }
 
