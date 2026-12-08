@@ -34,6 +34,7 @@ docs = [
     "sphinx>=8,<10",
     "sphinx-autodoc-typehints<3.18",
     "sphinx-copybutton>=0.5.2,<1",
+    "sphinx-design>=0.7,<1",
     "sphinxcontrib-googleanalytics>=0.5",
     "sphinx-click>=6.2.0",
     "sphinx-reredirects>=0.1.6,<2",

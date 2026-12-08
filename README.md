@@ -13,11 +13,12 @@ A tool for converting Hierarchical Unified Graph Representation (HUGR, pronounce
 Project documentation lives in [docs/](docs/) and can be viewed online [here](https://quantinuum.github.io/hugr-qir/).
 
 - Getting started: [docs/getting-started.md](docs/getting-started.md)
-- Examples: [docs/examples/index.md](docs/examples/index.md)
-- Guppylang support: [docs/guppy-for-h2/index.md](docs/guppy-for-h2/index.md)
+- Guppy examples: [docs/examples/index.md](docs/examples/index.md)
+- Guppylang support: [docs/language-guide/index.md](docs/language-guide/index.md)
+- Migrating from Helios to H2: [docs/migration-helios-to-h2.md](docs/migration-helios-to-h2.md)
 - Python API: [docs/python-api.md](docs/python-api.md)
 - CLI: [docs/cli.md](docs/cli.md)
-- WASM support: [docs/wasm.md](docs/wasm.md)
+- Wasm support: [docs/language-guide/wasm.md](docs/language-guide/wasm.md)
 - Development: [docs/development.md](docs/development.md)
 
 To build the documentation locally:
@@ -34,6 +35,8 @@ installed into the test environment. Then open
 ## Installation
 
 You can install from pypi via `pip install hugr-qir`.
+
+Or install it as part of the quantinuum-nexus package via `pip install quantinuum-nexus~=26.2`.
 
 ## Usage
 
@@ -85,7 +88,7 @@ If you want to generate a HUGR file from Guppy, you can do this in two steps:
     python guppy_examples/general/quantum-classical-1.py > test-guppy.hugr
     ```
 
-See [docs/guppy-for-h2/support-matrix.md](docs/guppy-for-h2/support-matrix.md) for the current Guppylang support matrix and caveats.
+See [docs/language-guide/support-matrix.md](docs/language-guide/support-matrix.md) for the current Guppylang support matrix and caveats.
 
 ## Development
 
