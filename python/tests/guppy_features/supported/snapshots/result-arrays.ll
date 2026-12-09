@@ -14,7 +14,7 @@ target triple = "aarch64-unknown-linux-gnu"
 @gen_version = private unnamed_addr constant [5 x i8] c"X.Y.Z", section ",qir_generator"
 
 define void @__hugr__.guppy_example_mod.main.1() local_unnamed_addr #0 {
-__barray_check_none_borrowed.exit79:
+__barray_check_none_borrowed.exit83:
   tail call void @__quantum__rt__initialize(ptr null)
   tail call void @__quantum__qis__mz__body(ptr null, ptr null)
   %0 = tail call i1 @__quantum__rt__read_result(ptr null)

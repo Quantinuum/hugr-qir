@@ -106,9 +106,9 @@ __barray_mask_return.exit:
   tail call void @__quantum__qis__rzz__body(double 0x3FF921FB54442D18, ptr nonnull inttoptr (i64 27 to ptr), ptr nonnull inttoptr (i64 28 to ptr))
   tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 2 to ptr))
   tail call void @__quantum__qis__rz__body(double 0x4025FDBBE9BBA775, ptr nonnull inttoptr (i64 2 to ptr))
-  br i1 %1, label %__barray_mask_return.exit2400, label %bb
+  br i1 %1, label %__barray_mask_return.exit2402, label %bb
 
-__barray_mask_return.exit2400:                    ; preds = %__barray_mask_return.exit
+__barray_mask_return.exit2402:                    ; preds = %__barray_mask_return.exit
   tail call void @__quantum__qis__rz__body(double 0x3FF921FB54442D18, ptr nonnull inttoptr (i64 1 to ptr))
   tail call void @__quantum__qis__rz__body(double 0x3FF921FB54442D18, ptr nonnull inttoptr (i64 7 to ptr))
   tail call void @__quantum__qis__rz__body(double 0x3FF921FB54442D18, ptr nonnull inttoptr (i64 13 to ptr))
@@ -116,15 +116,15 @@ __barray_mask_return.exit2400:                    ; preds = %__barray_mask_retur
   tail call void @__quantum__qis__rz__body(double 0x3FF921FB54442D18, ptr nonnull inttoptr (i64 25 to ptr))
   br label %bb
 
-bb:                                               ; preds = %__barray_mask_return.exit, %__barray_mask_return.exit2400
-  br i1 %0, label %__barray_mask_return.exit2408, label %__barray_mask_check_not_borrowed.exit2595
+bb:                                               ; preds = %__barray_mask_return.exit, %__barray_mask_return.exit2402
+  br i1 %0, label %__barray_mask_return.exit2410, label %__barray_mask_check_not_borrowed.exit2597
 
-__barray_mask_return.exit2408:                    ; preds = %bb
+__barray_mask_return.exit2410:                    ; preds = %bb
   tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 4 to ptr))
   tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 21 to ptr))
-  br label %__barray_mask_check_not_borrowed.exit2595
+  br label %__barray_mask_check_not_borrowed.exit2597
 
-__barray_mask_check_not_borrowed.exit2595:        ; preds = %__barray_mask_return.exit2408, %bb
+__barray_mask_check_not_borrowed.exit2597:        ; preds = %__barray_mask_return.exit2410, %bb
   tail call void @__quantum__qis__phasedx__body(double 0xBFF921FB54442D18, double 0x3FF921FB54442D18, ptr nonnull inttoptr (i64 29 to ptr))
   tail call void @__quantum__qis__rzz__body(double 0x3FF921FB54442D18, ptr null, ptr nonnull inttoptr (i64 29 to ptr))
   tail call void @__quantum__qis__rz__body(double 0xBFF921FB54442D18, ptr null)
@@ -136,25 +136,25 @@ __barray_mask_check_not_borrowed.exit2595:        ; preds = %__barray_mask_retur
   tail call void @__quantum__qis__rz__body(double 0xBFF921FB54442D18, ptr null)
   tail call void @__quantum__qis__phasedx__body(double 0x3FF921FB54442D18, double 0x400921FB54442D18, ptr nonnull inttoptr (i64 29 to ptr))
   tail call void @__quantum__qis__rz__body(double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 29 to ptr))
-  br i1 %0, label %__barray_mask_return.exit2603, label %bb0
+  br i1 %0, label %__barray_mask_return.exit2605, label %bb0
 
-__barray_mask_return.exit2603:                    ; preds = %__barray_mask_check_not_borrowed.exit2595
+__barray_mask_return.exit2605:                    ; preds = %__barray_mask_check_not_borrowed.exit2597
   tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 21 to ptr))
   tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 4 to ptr))
   br label %bb0
 
-bb0:                                              ; preds = %__barray_mask_check_not_borrowed.exit2595, %__barray_mask_return.exit2603
-  br i1 %1, label %__barray_mask_borrow.exit2621, label %__barray_mask_check_not_borrowed.exit2749
+bb0:                                              ; preds = %__barray_mask_check_not_borrowed.exit2597, %__barray_mask_return.exit2605
+  br i1 %1, label %__barray_mask_borrow.exit2623, label %__barray_mask_check_not_borrowed.exit2751
 
-__barray_mask_borrow.exit2621:                    ; preds = %bb0
+__barray_mask_borrow.exit2623:                    ; preds = %bb0
   tail call void @__quantum__qis__rz__body(double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 25 to ptr))
   tail call void @__quantum__qis__rz__body(double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 19 to ptr))
   tail call void @__quantum__qis__rz__body(double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 13 to ptr))
   tail call void @__quantum__qis__rz__body(double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 7 to ptr))
   tail call void @__quantum__qis__rz__body(double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 1 to ptr))
-  br label %__barray_mask_check_not_borrowed.exit2749
+  br label %__barray_mask_check_not_borrowed.exit2751
 
-__barray_mask_check_not_borrowed.exit2749:        ; preds = %bb0, %__barray_mask_borrow.exit2621
+__barray_mask_check_not_borrowed.exit2751:        ; preds = %bb0, %__barray_mask_borrow.exit2623
   tail call void @__quantum__qis__rz__body(double 0x3FF921FB54442D18, ptr nonnull inttoptr (i64 2 to ptr))
   tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 2 to ptr))
   tail call void @__quantum__qis__rzz__body(double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 1 to ptr), ptr nonnull inttoptr (i64 2 to ptr))
