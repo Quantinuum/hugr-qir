@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.2](https://github.com/Quantinuum/hugr-qir/compare/hugr-qir-v0.4.1...hugr-qir-v0.4.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* align HUGR and TKET dependency updates ([#476](https://github.com/Quantinuum/hugr-qir/issues/476)) ([cc3086d](https://github.com/Quantinuum/hugr-qir/commit/cc3086d055146876175e016b41ca255d6972318a))
+* lower result pointer selects/phis ([#465](https://github.com/Quantinuum/hugr-qir/issues/465)) ([a9305b9](https://github.com/Quantinuum/hugr-qir/commit/a9305b90305f8d7d8c46cc0a27d595bd7f90dd24))
+
 ### v0.4.1
 
 - Lower integer powers to loop-free binary exponentiation with wrapping
