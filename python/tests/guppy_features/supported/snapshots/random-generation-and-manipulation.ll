@@ -22,83 +22,84 @@ alloca_block:
   tail call void @___random_seed(i64 11)
   %rintb = tail call i32 @___random_int_bounded(i32 10)
   %rint = tail call i32 @___random_int()
-  %0 = zext i32 %rint to i64
-  %1 = zext i32 %rintb to i64
-  %urem.quotient = udiv i32 %rintb, 3
-  %urem.product = mul i32 %urem.quotient, 3
-  %urem.lowered = sub i32 %rintb, %urem.product
+  %0 = zext i32 %rintb to i64
+  %1 = zext i32 %rint to i64
   tail call void @__quantum__qis__phasedx__body(double 0x3FF921FB54442D18, double 0xBFF921FB54442D18, ptr null)
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr null)
   tail call void @__quantum__qis__mz__body(ptr null, ptr null)
   %2 = tail call i1 @__quantum__rt__read_result(ptr null)
   tail call void @__quantum__rt__bool_record_output(i1 %2, ptr nonnull @0)
   tail call void @__quantum__rt__int_record_output(i64 %shot, ptr nonnull @1)
-  tail call void @__quantum__rt__int_record_output(i64 %1, ptr nonnull @2)
-  tail call void @__quantum__rt__int_record_output(i64 %0, ptr nonnull @3)
+  tail call void @__quantum__rt__int_record_output(i64 %0, ptr nonnull @2)
+  tail call void @__quantum__rt__int_record_output(i64 %1, ptr nonnull @3)
   tail call void @__quantum__rt__int_record_output(i64 %shot, ptr nonnull @4)
-  tail call void @__quantum__rt__int_record_output(i64 %1, ptr nonnull @5)
-  tail call void @__quantum__rt__int_record_output(i64 %0, ptr nonnull @6)
+  tail call void @__quantum__rt__int_record_output(i64 %0, ptr nonnull @5)
+  tail call void @__quantum__rt__int_record_output(i64 %1, ptr nonnull @6)
+  %urem.quotient = udiv i32 %rintb, 3
+  %urem.product = mul i32 %urem.quotient, 3
+  %urem.lowered = sub i32 %rintb, %urem.product
   br label %NodeBlock
 
 NodeBlock:                                        ; preds = %alloca_block
   %Pivot = icmp slt i32 %urem.lowered, 1
-  br i1 %Pivot, label %LeafBlock, label %LeafBlock431
-
-LeafBlock431:                                     ; preds = %NodeBlock
-  %SwitchLeaf = icmp eq i32 %urem.lowered, 1
-  br i1 %SwitchLeaf, label %bb2, label %bb1
-
-bb:                                               ; preds = %LeafBlock425
-  tail call void @__quantum__qis__phasedx__body(double 0x3FF921FB54442D18, double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 2 to ptr))
-  tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 2 to ptr))
-  tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 2 to ptr))
-  br label %bb0
-
-bb0:                                              ; preds = %LeafBlock425, %bb4, %bb, %bb3
-  tail call void @__quantum__qis__mz__body(ptr nonnull inttoptr (i64 2 to ptr), ptr nonnull inttoptr (i64 1 to ptr))
-  %3 = tail call i1 @__quantum__rt__read_result(ptr nonnull inttoptr (i64 1 to ptr))
-  tail call void @__quantum__rt__bool_record_output(i1 %3, ptr nonnull @8)
-  ret void
+  br i1 %Pivot, label %bb5, label %LeafBlock
 
 LeafBlock:                                        ; preds = %NodeBlock
-  tail call void @__quantum__qis__phasedx__body(double 0x3FF921FB54442D18, double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 1 to ptr))
-  tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 1 to ptr))
-  br label %exit208
+  %SwitchLeaf = icmp eq i32 %urem.lowered, 1
+  br i1 %SwitchLeaf, label %bb, label %bb0
 
-bb1:                                              ; preds = %LeafBlock431
+bb:                                               ; preds = %LeafBlock
+  tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 1 to ptr))
+  br label %panic_if_0206
+
+bb0:                                              ; preds = %LeafBlock
   tail call void @__quantum__qis__phasedx__body(double 0x3FF921FB54442D18, double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 1 to ptr))
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 1 to ptr))
   tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 1 to ptr))
-  br label %exit208
+  br label %panic_if_0206
 
-bb2:                                              ; preds = %LeafBlock431
-  tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 1 to ptr))
-  br label %exit208
+panic_if_0206:                                    ; preds = %bb, %bb0, %bb5
+  tail call void @__quantum__qis__mz__body(ptr nonnull inttoptr (i64 1 to ptr), ptr nonnull inttoptr (i64 1 to ptr))
+  %3 = tail call i1 @__quantum__rt__read_result(ptr nonnull inttoptr (i64 1 to ptr))
+  tail call void @__quantum__rt__bool_record_output(i1 %3, ptr nonnull @7)
+  %4 = icmp ult i32 %rintb, 3
+  br i1 %4, label %bb7, label %bb6
 
-exit208:                                          ; preds = %LeafBlock, %bb1, %bb2
-  tail call void @__quantum__qis__mz__body(ptr nonnull inttoptr (i64 1 to ptr), ptr nonnull inttoptr (i64 2 to ptr))
-  %4 = tail call i1 @__quantum__rt__read_result(ptr nonnull inttoptr (i64 2 to ptr))
-  tail call void @__quantum__rt__bool_record_output(i1 %4, ptr nonnull @7)
-  %Pivot430 = icmp ult i32 %rintb, 3
-  br i1 %Pivot430, label %bb3, label %NodeBlock427
+bb1:                                              ; preds = %bb6
+  %5 = add i32 %rintb, -6
+  %6 = icmp ult i32 %5, 3
+  br i1 %6, label %bb3, label %bb4
 
-NodeBlock427:                                     ; preds = %exit208
-  %Pivot428 = icmp ult i32 %rintb, 6
-  br i1 %Pivot428, label %bb4, label %LeafBlock425
+bb2:                                              ; preds = %bb6
+  tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 2 to ptr))
+  br label %bb4
 
-LeafBlock425:                                     ; preds = %NodeBlock427
-  %rintb.off = add i32 %rintb, -6
-  %SwitchLeaf426 = icmp ult i32 %rintb.off, 3
-  br i1 %SwitchLeaf426, label %bb, label %bb0
-
-bb3:                                              ; preds = %exit208
+bb3:                                              ; preds = %bb1
   tail call void @__quantum__qis__phasedx__body(double 0x3FF921FB54442D18, double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 2 to ptr))
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 2 to ptr))
-  br label %bb0
-
-bb4:                                              ; preds = %NodeBlock427
   tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 2 to ptr))
-  br label %bb0
+  br label %bb4
+
+bb4:                                              ; preds = %bb2, %bb1, %bb3, %bb7
+  tail call void @__quantum__qis__mz__body(ptr nonnull inttoptr (i64 2 to ptr), ptr nonnull inttoptr (i64 2 to ptr))
+  %7 = tail call i1 @__quantum__rt__read_result(ptr nonnull inttoptr (i64 2 to ptr))
+  tail call void @__quantum__rt__bool_record_output(i1 %7, ptr nonnull @8)
+  ret void
+
+bb5:                                              ; preds = %NodeBlock
+  tail call void @__quantum__qis__phasedx__body(double 0x3FF921FB54442D18, double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 1 to ptr))
+  tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 1 to ptr))
+  br label %panic_if_0206
+
+bb6:                                              ; preds = %panic_if_0206
+  %8 = add i32 %rintb, -3
+  %9 = icmp ult i32 %8, 3
+  br i1 %9, label %bb2, label %bb1
+
+bb7:                                              ; preds = %panic_if_0206
+  tail call void @__quantum__qis__phasedx__body(double 0x3FF921FB54442D18, double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 2 to ptr))
+  tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 2 to ptr))
+  br label %bb4
 }
 
 declare noundef range(i64 0, 4294967296) i64 @___get_current_shot() local_unnamed_addr

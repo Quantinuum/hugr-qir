@@ -108,59 +108,59 @@ alloca_block:
   tail call void @__quantum__qis__mz__body(ptr nonnull inttoptr (i64 7 to ptr), ptr nonnull inttoptr (i64 3 to ptr))
   tail call void @__quantum__qis__reset__body(ptr nonnull inttoptr (i64 7 to ptr))
   %3 = tail call i1 @__quantum__rt__read_result(ptr nonnull inttoptr (i64 3 to ptr))
-  br i1 %0, label %__barray_mask_return.exit7313, label %__barray_mask_check_not_borrowed.exit7315
+  br i1 %0, label %__barray_mask_return.exit6559, label %__barray_mask_check_not_borrowed.exit6561
 
-loop_body3117:                                    ; preds = %__barray_check_bounds.exit7341, %bb
+loop_body2907:                                    ; preds = %__barray_check_bounds.exit6587, %bb
   %4 = tail call i64 @get_pfu()
   tail call void @reset_pfu()
   %5 = and i64 %4, 1
-  %.not7236.not.not = icmp eq i64 %5, 0
+  %.not64826483.not = icmp eq i64 %5, 0
   %6 = and i64 %4, 2
-  %.not7236.not.1.not = icmp eq i64 %6, 0
+  %.not64826483.1.not = icmp eq i64 %6, 0
   %7 = and i64 %4, 4
-  %.not7236.not.2.not = icmp eq i64 %7, 0
+  %.not64826483.2.not = icmp eq i64 %7, 0
   %8 = and i64 %4, 8
-  %.not7236.not.3.not = icmp eq i64 %8, 0
+  %.not64826483.3.not = icmp eq i64 %8, 0
   %9 = and i64 %4, 16
-  %.not7236.not.4.not = icmp eq i64 %9, 0
+  %.not64826483.4.not = icmp eq i64 %9, 0
   %10 = and i64 %4, 32
-  %.not7236.not.5.not = icmp eq i64 %10, 0
+  %.not64826483.5.not = icmp eq i64 %10, 0
   %11 = and i64 %4, 64
-  %.not7236.not.6.not = icmp eq i64 %11, 0
+  %.not64826483.6.not = icmp eq i64 %11, 0
   %12 = and i64 %4, 128
-  %.not7236.not.7.not = icmp eq i64 %12, 0
+  %.not64826483.7.not = icmp eq i64 %12, 0
   %13 = and i64 %4, 256
-  %.not7236.not.8.not = icmp eq i64 %13, 0
-  br i1 %.not7236.not.not, label %cond_exit_2542.1, label %__barray_check_bounds.exit7473
+  %.not64826483.8.not = icmp eq i64 %13, 0
+  br i1 %.not64826483.not, label %cond_2396_case_1.1, label %__barray_check_bounds.exit6719
 
-__barray_mask_return.exit7313:                    ; preds = %alloca_block
+__barray_mask_return.exit6559:                    ; preds = %alloca_block
   tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 9 to ptr))
   tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 10 to ptr))
-  br label %__barray_mask_check_not_borrowed.exit7315
+  br label %__barray_mask_check_not_borrowed.exit6561
 
-__barray_mask_check_not_borrowed.exit7315:        ; preds = %__barray_mask_return.exit7313, %alloca_block
-  br i1 %1, label %__barray_mask_return.exit7319, label %__barray_mask_check_not_borrowed.exit7321
+__barray_mask_check_not_borrowed.exit6561:        ; preds = %__barray_mask_return.exit6559, %alloca_block
+  br i1 %1, label %__barray_mask_return.exit6565, label %__barray_mask_check_not_borrowed.exit6567
 
-__barray_mask_return.exit7319:                    ; preds = %__barray_mask_check_not_borrowed.exit7315
+__barray_mask_return.exit6565:                    ; preds = %__barray_mask_check_not_borrowed.exit6561
   tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 10 to ptr))
-  br label %__barray_mask_check_not_borrowed.exit7321
+  br label %__barray_mask_check_not_borrowed.exit6567
 
-__barray_mask_check_not_borrowed.exit7321:        ; preds = %__barray_mask_return.exit7319, %__barray_mask_check_not_borrowed.exit7315
-  br i1 %2, label %__barray_mask_return.exit7329, label %__barray_mask_check_not_borrowed.exit7331
+__barray_mask_check_not_borrowed.exit6567:        ; preds = %__barray_mask_return.exit6565, %__barray_mask_check_not_borrowed.exit6561
+  br i1 %2, label %__barray_mask_return.exit6575, label %__barray_mask_check_not_borrowed.exit6577
 
-__barray_mask_return.exit7329:                    ; preds = %__barray_mask_check_not_borrowed.exit7321
+__barray_mask_return.exit6575:                    ; preds = %__barray_mask_check_not_borrowed.exit6567
   tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 15 to ptr))
   tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 16 to ptr))
-  br label %__barray_mask_check_not_borrowed.exit7331
+  br label %__barray_mask_check_not_borrowed.exit6577
 
-__barray_mask_check_not_borrowed.exit7331:        ; preds = %__barray_mask_return.exit7329, %__barray_mask_check_not_borrowed.exit7321
-  br i1 %3, label %__barray_mask_return.exit7335, label %__barray_check_bounds.exit7341
+__barray_mask_check_not_borrowed.exit6577:        ; preds = %__barray_mask_return.exit6575, %__barray_mask_check_not_borrowed.exit6567
+  br i1 %3, label %__barray_mask_return.exit6581, label %__barray_check_bounds.exit6587
 
-__barray_mask_return.exit7335:                    ; preds = %__barray_mask_check_not_borrowed.exit7331
+__barray_mask_return.exit6581:                    ; preds = %__barray_mask_check_not_borrowed.exit6577
   tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 16 to ptr))
-  br label %__barray_check_bounds.exit7341
+  br label %__barray_check_bounds.exit6587
 
-__barray_check_bounds.exit7341:                   ; preds = %__barray_mask_check_not_borrowed.exit7331, %__barray_mask_return.exit7335
+__barray_check_bounds.exit6587:                   ; preds = %__barray_mask_check_not_borrowed.exit6577, %__barray_mask_return.exit6581
   tail call void @__quantum__qis__phasedx__body(double 0x3FF921FB54442D18, double 0xBFF921FB54442D18, ptr null)
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr null)
   tail call void @__quantum__qis__phasedx__body(double 0x3FF921FB54442D18, double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 1 to ptr))
@@ -339,88 +339,88 @@ __barray_check_bounds.exit7341:                   ; preds = %__barray_mask_check
   %21 = tail call i1 @__quantum__rt__read_result(ptr nonnull inttoptr (i64 11 to ptr))
   %22 = zext i1 %18 to i64
   %23 = select i1 %19, i64 2, i64 0
-  %"5320_4.0.1" = or disjoint i64 %23, %22
+  %"4895_4.0.1" = or disjoint i64 %23, %22
   %24 = select i1 %20, i64 4, i64 0
-  %"5320_4.0.2" = or disjoint i64 %"5320_4.0.1", %24
+  %"4895_4.0.2" = or disjoint i64 %"4895_4.0.1", %24
   %25 = select i1 %21, i64 8, i64 0
-  %"5320_4.0.3" = or disjoint i64 %"5320_4.0.2", %25
+  %"4895_4.0.3" = or disjoint i64 %"4895_4.0.2", %25
   %26 = zext i1 %14 to i64
   %27 = select i1 %15, i64 2, i64 0
-  %"4679_4.0.1" = or disjoint i64 %27, %26
+  %"4267_4.0.1" = or disjoint i64 %27, %26
   %28 = select i1 %16, i64 4, i64 0
-  %"4679_4.0.2" = or disjoint i64 %"4679_4.0.1", %28
+  %"4267_4.0.2" = or disjoint i64 %"4267_4.0.1", %28
   %29 = select i1 %17, i64 8, i64 0
-  %"4679_4.0.3" = or disjoint i64 %"4679_4.0.2", %29
-  %.not.not = icmp eq i64 %"4679_4.0.3", %"5320_4.0.3"
-  tail call void @set_pfu_value(i64 %"4679_4.0.3")
-  br i1 %.not.not, label %loop_body3117, label %bb
+  %"4267_4.0.3" = or disjoint i64 %"4267_4.0.2", %29
+  %.not = icmp eq i64 %"4267_4.0.3", %"4895_4.0.3"
+  tail call void @set_pfu_value(i64 %"4267_4.0.3")
+  br i1 %.not, label %loop_body2907, label %bb
 
-bb:                                               ; preds = %__barray_check_bounds.exit7341
-  %30 = xor i64 %"5320_4.0.3", %"4679_4.0.3"
+bb:                                               ; preds = %__barray_check_bounds.exit6587
+  %30 = xor i64 %"4895_4.0.3", %"4267_4.0.3"
   tail call void @update_pfu(i64 %30)
-  br label %loop_body3117
+  br label %loop_body2907
 
-cond_exit_2542.1:                                 ; preds = %loop_body3117, %__barray_check_bounds.exit7473
-  br i1 %.not7236.not.1.not, label %cond_exit_2542.2, label %__barray_check_bounds.exit7473.1
+cond_2396_case_1.1:                               ; preds = %loop_body2907, %__barray_check_bounds.exit6719
+  br i1 %.not64826483.1.not, label %cond_2396_case_1.2, label %__barray_check_bounds.exit6719.1
 
-__barray_check_bounds.exit7473.1:                 ; preds = %cond_exit_2542.1
+__barray_check_bounds.exit6719.1:                 ; preds = %cond_2396_case_1.1
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 9 to ptr))
-  br label %cond_exit_2542.2
+  br label %cond_2396_case_1.2
 
-cond_exit_2542.2:                                 ; preds = %cond_exit_2542.1, %__barray_check_bounds.exit7473.1
-  br i1 %.not7236.not.2.not, label %cond_exit_2542.3, label %__barray_check_bounds.exit7473.2
+cond_2396_case_1.2:                               ; preds = %cond_2396_case_1.1, %__barray_check_bounds.exit6719.1
+  br i1 %.not64826483.2.not, label %cond_2396_case_1.3, label %__barray_check_bounds.exit6719.2
 
-__barray_check_bounds.exit7473.2:                 ; preds = %cond_exit_2542.2
+__barray_check_bounds.exit6719.2:                 ; preds = %cond_2396_case_1.2
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 10 to ptr))
-  br label %cond_exit_2542.3
+  br label %cond_2396_case_1.3
 
-cond_exit_2542.3:                                 ; preds = %cond_exit_2542.2, %__barray_check_bounds.exit7473.2
-  br i1 %.not7236.not.3.not, label %cond_exit_2542.4, label %__barray_check_bounds.exit7473.3
+cond_2396_case_1.3:                               ; preds = %cond_2396_case_1.2, %__barray_check_bounds.exit6719.2
+  br i1 %.not64826483.3.not, label %cond_2396_case_1.4, label %__barray_check_bounds.exit6719.3
 
-__barray_check_bounds.exit7473.3:                 ; preds = %cond_exit_2542.3
+__barray_check_bounds.exit6719.3:                 ; preds = %cond_2396_case_1.3
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 11 to ptr))
-  br label %cond_exit_2542.4
+  br label %cond_2396_case_1.4
 
-cond_exit_2542.4:                                 ; preds = %cond_exit_2542.3, %__barray_check_bounds.exit7473.3
-  br i1 %.not7236.not.4.not, label %cond_exit_2542.5, label %__barray_check_bounds.exit7473.4
+cond_2396_case_1.4:                               ; preds = %cond_2396_case_1.3, %__barray_check_bounds.exit6719.3
+  br i1 %.not64826483.4.not, label %cond_2396_case_1.5, label %__barray_check_bounds.exit6719.4
 
-__barray_check_bounds.exit7473.4:                 ; preds = %cond_exit_2542.4
+__barray_check_bounds.exit6719.4:                 ; preds = %cond_2396_case_1.4
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 12 to ptr))
-  br label %cond_exit_2542.5
+  br label %cond_2396_case_1.5
 
-cond_exit_2542.5:                                 ; preds = %cond_exit_2542.4, %__barray_check_bounds.exit7473.4
-  br i1 %.not7236.not.5.not, label %cond_exit_2542.6, label %__barray_check_bounds.exit7473.5
+cond_2396_case_1.5:                               ; preds = %cond_2396_case_1.4, %__barray_check_bounds.exit6719.4
+  br i1 %.not64826483.5.not, label %cond_2396_case_1.6, label %__barray_check_bounds.exit6719.5
 
-__barray_check_bounds.exit7473.5:                 ; preds = %cond_exit_2542.5
+__barray_check_bounds.exit6719.5:                 ; preds = %cond_2396_case_1.5
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 13 to ptr))
-  br label %cond_exit_2542.6
+  br label %cond_2396_case_1.6
 
-cond_exit_2542.6:                                 ; preds = %cond_exit_2542.5, %__barray_check_bounds.exit7473.5
-  br i1 %.not7236.not.6.not, label %cond_exit_2542.7, label %__barray_check_bounds.exit7473.6
+cond_2396_case_1.6:                               ; preds = %cond_2396_case_1.5, %__barray_check_bounds.exit6719.5
+  br i1 %.not64826483.6.not, label %cond_2396_case_1.7, label %__barray_check_bounds.exit6719.6
 
-__barray_check_bounds.exit7473.6:                 ; preds = %cond_exit_2542.6
+__barray_check_bounds.exit6719.6:                 ; preds = %cond_2396_case_1.6
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 14 to ptr))
-  br label %cond_exit_2542.7
+  br label %cond_2396_case_1.7
 
-cond_exit_2542.7:                                 ; preds = %cond_exit_2542.6, %__barray_check_bounds.exit7473.6
-  br i1 %.not7236.not.7.not, label %cond_exit_2542.8, label %__barray_check_bounds.exit7473.7
+cond_2396_case_1.7:                               ; preds = %cond_2396_case_1.6, %__barray_check_bounds.exit6719.6
+  br i1 %.not64826483.7.not, label %cond_2396_case_1.8, label %__barray_check_bounds.exit6719.7
 
-__barray_check_bounds.exit7473.7:                 ; preds = %cond_exit_2542.7
+__barray_check_bounds.exit6719.7:                 ; preds = %cond_2396_case_1.7
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 15 to ptr))
-  br label %cond_exit_2542.8
+  br label %cond_2396_case_1.8
 
-cond_exit_2542.8:                                 ; preds = %cond_exit_2542.7, %__barray_check_bounds.exit7473.7
-  br i1 %.not7236.not.8.not, label %__barray_check_bounds.exit7481, label %__barray_check_bounds.exit7473.8
+cond_2396_case_1.8:                               ; preds = %cond_2396_case_1.7, %__barray_check_bounds.exit6719.7
+  br i1 %.not64826483.8.not, label %__barray_check_bounds.exit6727, label %__barray_check_bounds.exit6719.8
 
-__barray_check_bounds.exit7473.8:                 ; preds = %cond_exit_2542.8
+__barray_check_bounds.exit6719.8:                 ; preds = %cond_2396_case_1.8
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 16 to ptr))
-  br label %__barray_check_bounds.exit7481
+  br label %__barray_check_bounds.exit6727
 
-__barray_check_bounds.exit7473:                   ; preds = %loop_body3117
+__barray_check_bounds.exit6719:                   ; preds = %loop_body2907
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 8 to ptr))
-  br label %cond_exit_2542.1
+  br label %cond_2396_case_1.1
 
-__barray_check_bounds.exit7481:                   ; preds = %__barray_check_bounds.exit7473.8, %cond_exit_2542.8
+__barray_check_bounds.exit6727:                   ; preds = %__barray_check_bounds.exit6719.8, %cond_2396_case_1.8
   tail call void @__quantum__qis__phasedx__body(double 0x3FF921FB54442D18, double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 8 to ptr))
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 8 to ptr))
   tail call void @__quantum__qis__phasedx__body(double 0x3FF921FB54442D18, double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 9 to ptr))
