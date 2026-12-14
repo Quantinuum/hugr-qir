@@ -14,37 +14,28 @@ alloca_block:
   tail call void @__quantum__rt__initialize(ptr null)
   %shot = tail call i64 @___get_current_shot()
   %0 = add nsw i64 %shot, -5
-  %is_dividend_negative = icmp samesign ult i64 %shot, 5
-  %sdiv.is_min = icmp eq i64 %0, -9223372036854775808
-  %sdiv.is_negative = icmp slt i64 %0, 0
-  %sdiv.negated = sub i64 0, %0
-  %sdiv.magnitude = select i1 %sdiv.is_negative, i64 %sdiv.negated, i64 %0
-  %sdiv.safe_magnitude = select i1 %sdiv.is_min, i64 0, i64 %sdiv.magnitude
-  %sdiv.quotient = udiv i64 %sdiv.safe_magnitude, 3
-  %sdiv.negated_quotient = sub i64 0, %sdiv.quotient
-  %sdiv.signed = select i1 %sdiv.is_negative, i64 %sdiv.negated_quotient, i64 %sdiv.quotient
-  %sdiv.lowered = select i1 %sdiv.is_min, i64 -3074457345618258602, i64 %sdiv.signed
-  %.neg = mul nsw i64 %sdiv.lowered, -3
-  %remainder.decomposed = add nsw i64 %.neg, %0
-  br i1 %is_dividend_negative, label %negative_smoldiv20, label %finish18
-
-negative_smoldiv20:                               ; preds = %alloca_block
-  %1 = add nsw i64 %remainder.decomposed, 3
-  %is_rem_0.not = icmp eq i64 %remainder.decomposed, 0
-  %.elt44 = select i1 %is_rem_0.not, i64 0, i64 %1
-  %is_rem_023 = icmp ne i64 %remainder.decomposed, 0
-  %2 = sext i1 %is_rem_023 to i64
-  %.elt51 = add nsw i64 %sdiv.lowered, %2
-  br label %finish18
-
-finish18:                                         ; preds = %alloca_block, %negative_smoldiv20
-  %result24.unpack = phi i64 [ %.elt51, %negative_smoldiv20 ], [ %sdiv.lowered, %alloca_block ]
-  %result.sroa.2.061 = phi i64 [ %.elt44, %negative_smoldiv20 ], [ %remainder.decomposed, %alloca_block ]
-  tail call void @__quantum__rt__int_record_output(i64 %result24.unpack, ptr nonnull @0)
-  tail call void @__quantum__rt__int_record_output(i64 %result.sroa.2.061, ptr nonnull @1)
+  %shifted.neg = ashr i64 %0, 63
+  %1 = xor i64 %shifted.neg, %0
+  %shifted = lshr i64 %0, 63
+  %2 = add nsw i64 %1, %shifted
+  %3 = shl nuw nsw i64 %shifted, 1
+  %4 = sub nsw i64 1, %3
+  %quotient = udiv i64 %2, 3
+  %.neg = mul i64 %quotient, -3
+  %remainder.decomposed = add i64 %.neg, %2
+  %5 = mul nsw i64 %quotient, %4
+  %.not = icmp eq i64 %remainder.decomposed, 0
+  %6 = select i1 %.not, i64 0, i64 %shifted
+  %7 = sub nsw i64 %5, %6
+  tail call void @__quantum__rt__int_record_output(i64 %7, ptr nonnull @0)
+  %8 = shl nuw nsw i64 %remainder.decomposed, 1
+  %9 = sub nsw i64 3, %8
+  %10 = mul nuw nsw i64 %6, %9
+  %11 = add nsw i64 %10, %remainder.decomposed
+  tail call void @__quantum__rt__int_record_output(i64 %11, ptr nonnull @1)
   tail call void @__quantum__qis__mz__body(ptr null, ptr null)
-  %3 = tail call i1 @__quantum__rt__read_result(ptr null)
-  tail call void @__quantum__rt__bool_record_output(i1 %3, ptr nonnull @2)
+  %12 = tail call i1 @__quantum__rt__read_result(ptr null)
+  tail call void @__quantum__rt__bool_record_output(i1 %12, ptr nonnull @2)
   ret void
 }
 

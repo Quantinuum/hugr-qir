@@ -27,13 +27,13 @@ alloca_block:
   %1 = tail call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 1 to ptr))
   %"48_2.0" = zext i1 %0 to i64
   %2 = select i1 %0, i64 2, i64 1
-  %"81_2.0" = select i1 %1, i64 %2, i64 %"48_2.0"
-  br i1 %1, label %alloca_block.dup1235, label %alloca_block.dup1237
+  %"70_2.0" = select i1 %1, i64 %2, i64 %"48_2.0"
+  br i1 %1, label %alloca_block.dup1108, label %alloca_block.dup1110
 
-alloca_block.dup1235:                             ; preds = %alloca_block
-  br i1 %0, label %alloca_block.dup1241, label %alloca_block.dup1253
+alloca_block.dup1108:                             ; preds = %alloca_block
+  br i1 %0, label %alloca_block.dup1114, label %alloca_block.dup1126
 
-alloca_block.dup1253:                             ; preds = %alloca_block.dup1235
+alloca_block.dup1126:                             ; preds = %alloca_block.dup1108
   call void @__quantum__qis__phasedx__body(double noundef 0x400921FB54442D18, double noundef 0.000000e+00, ptr noundef nonnull inttoptr (i64 2 to ptr))
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 3 to ptr), ptr noundef nonnull inttoptr (i64 2 to ptr))
   call void @__quantum__qis__reset__body(ptr noundef nonnull inttoptr (i64 3 to ptr))
@@ -47,9 +47,9 @@ alloca_block.dup1253:                             ; preds = %alloca_block.dup123
   call void @__quantum__qis__mz__body(ptr noundef null, ptr noundef nonnull inttoptr (i64 5 to ptr))
   call void @__quantum__qis__reset__body(ptr noundef null)
   %6 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 5 to ptr))
-  br label %cond_exit_172
+  br label %bb0
 
-alloca_block.dup1241:                             ; preds = %alloca_block.dup1235
+alloca_block.dup1114:                             ; preds = %alloca_block.dup1108
   call void @__quantum__qis__phasedx__body(double noundef 0x400921FB54442D18, double noundef 0.000000e+00, ptr noundef null)
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 3 to ptr), ptr noundef nonnull inttoptr (i64 2 to ptr))
   call void @__quantum__qis__reset__body(ptr noundef nonnull inttoptr (i64 3 to ptr))
@@ -65,10 +65,10 @@ alloca_block.dup1241:                             ; preds = %alloca_block.dup123
   %10 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 5 to ptr))
   br label %bb
 
-alloca_block.dup1237:                             ; preds = %alloca_block
-  br i1 %0, label %alloca_block.dup1242, label %alloca_block.dup1254
+alloca_block.dup1110:                             ; preds = %alloca_block
+  br i1 %0, label %alloca_block.dup1115, label %alloca_block.dup1127
 
-alloca_block.dup1254:                             ; preds = %alloca_block.dup1237
+alloca_block.dup1127:                             ; preds = %alloca_block.dup1110
   call void @__quantum__qis__phasedx__body(double noundef 0x400921FB54442D18, double noundef 0.000000e+00, ptr noundef nonnull inttoptr (i64 3 to ptr))
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 3 to ptr), ptr noundef nonnull inttoptr (i64 2 to ptr))
   call void @__quantum__qis__reset__body(ptr noundef nonnull inttoptr (i64 3 to ptr))
@@ -82,9 +82,9 @@ alloca_block.dup1254:                             ; preds = %alloca_block.dup123
   call void @__quantum__qis__mz__body(ptr noundef null, ptr noundef nonnull inttoptr (i64 5 to ptr))
   call void @__quantum__qis__reset__body(ptr noundef null)
   %14 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 5 to ptr))
-  br label %cond_exit_172
+  br label %bb0
 
-alloca_block.dup1242:                             ; preds = %alloca_block.dup1237
+alloca_block.dup1115:                             ; preds = %alloca_block.dup1110
   call void @__quantum__qis__phasedx__body(double noundef 0x400921FB54442D18, double noundef 0.000000e+00, ptr noundef nonnull inttoptr (i64 1 to ptr))
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 3 to ptr), ptr noundef nonnull inttoptr (i64 2 to ptr))
   call void @__quantum__qis__reset__body(ptr noundef nonnull inttoptr (i64 3 to ptr))
@@ -100,22 +100,22 @@ alloca_block.dup1242:                             ; preds = %alloca_block.dup123
   %18 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 5 to ptr))
   br label %bb
 
-bb:                                               ; preds = %alloca_block.dup1242, %alloca_block.dup1241
-  %phi.edge1259 = phi i1 [ %10, %alloca_block.dup1241 ], [ %18, %alloca_block.dup1242 ]
-  %phi.edge1260 = phi i1 [ %9, %alloca_block.dup1241 ], [ %17, %alloca_block.dup1242 ]
-  %phi.edge1261 = phi i1 [ %8, %alloca_block.dup1241 ], [ %16, %alloca_block.dup1242 ]
-  %phi.edge1262 = phi i1 [ %7, %alloca_block.dup1241 ], [ %15, %alloca_block.dup1242 ]
+bb:                                               ; preds = %alloca_block.dup1115, %alloca_block.dup1114
+  %phi.edge1132 = phi i1 [ %10, %alloca_block.dup1114 ], [ %18, %alloca_block.dup1115 ]
+  %phi.edge1133 = phi i1 [ %9, %alloca_block.dup1114 ], [ %17, %alloca_block.dup1115 ]
+  %phi.edge1134 = phi i1 [ %8, %alloca_block.dup1114 ], [ %16, %alloca_block.dup1115 ]
+  %phi.edge1135 = phi i1 [ %7, %alloca_block.dup1114 ], [ %15, %alloca_block.dup1115 ]
   tail call void @__quantum__qis__phasedx__body(double noundef 0x400921FB54442D18, double noundef 0.000000e+00, ptr noundef null)
-  br label %cond_exit_172
+  br label %bb0
 
-cond_exit_172:                                    ; preds = %alloca_block.dup1254, %alloca_block.dup1253, %bb
-  %phi.edge = phi i1 [ %phi.edge1259, %bb ], [ %6, %alloca_block.dup1253 ], [ %14, %alloca_block.dup1254 ]
-  %phi.edge1256 = phi i1 [ %phi.edge1260, %bb ], [ %5, %alloca_block.dup1253 ], [ %13, %alloca_block.dup1254 ]
-  %phi.edge1257 = phi i1 [ %phi.edge1261, %bb ], [ %4, %alloca_block.dup1253 ], [ %12, %alloca_block.dup1254 ]
-  %phi.edge1258 = phi i1 [ %phi.edge1262, %bb ], [ %3, %alloca_block.dup1253 ], [ %11, %alloca_block.dup1254 ]
-  br i1 %1, label %bb0, label %cond_exit_213.dup1275
+bb0:                                              ; preds = %alloca_block.dup1127, %alloca_block.dup1126, %bb
+  %phi.edge = phi i1 [ %phi.edge1132, %bb ], [ %6, %alloca_block.dup1126 ], [ %14, %alloca_block.dup1127 ]
+  %phi.edge1129 = phi i1 [ %phi.edge1133, %bb ], [ %5, %alloca_block.dup1126 ], [ %13, %alloca_block.dup1127 ]
+  %phi.edge1130 = phi i1 [ %phi.edge1134, %bb ], [ %4, %alloca_block.dup1126 ], [ %12, %alloca_block.dup1127 ]
+  %phi.edge1131 = phi i1 [ %phi.edge1135, %bb ], [ %3, %alloca_block.dup1126 ], [ %11, %alloca_block.dup1127 ]
+  br i1 %1, label %bb1, label %cond_592_case_1.dup
 
-cond_exit_213.dup1275:                            ; preds = %cond_exit_172
+cond_592_case_1.dup:                              ; preds = %bb0
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 3 to ptr), ptr noundef nonnull inttoptr (i64 6 to ptr))
   %19 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 6 to ptr))
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 2 to ptr), ptr noundef nonnull inttoptr (i64 7 to ptr))
@@ -124,27 +124,27 @@ cond_exit_213.dup1275:                            ; preds = %cond_exit_172
   %21 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 8 to ptr))
   call void @__quantum__qis__mz__body(ptr noundef null, ptr noundef nonnull inttoptr (i64 9 to ptr))
   %22 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 9 to ptr))
-  %.1276 = zext i1 %19 to i64
-  %"0745.01277" = select i1 %20, i64 2, i64 0
-  %"0759.01278" = zext i1 %20 to i64
-  %23 = add nuw nsw i64 %"81_2.0", %"0759.01278"
-  %"0796.01279" = select i1 %21, i64 4, i64 0
-  %"0811.01280" = select i1 %22, i64 8, i64 0
-  %24 = or disjoint i64 %"0745.01277", %.1276
-  %25 = or disjoint i64 %24, %"0796.01279"
-  %26 = or disjoint i64 %25, %"0811.01280"
-  %Pivot11781281 = icmp eq i64 %23, 0
-  br i1 %Pivot11781281, label %.sink.split.dup1307, label %NodeBlock.dup1315
+  %.1142 = zext i1 %19 to i64
+  %"0687.01143" = select i1 %20, i64 2, i64 0
+  %"0701.01144" = zext i1 %20 to i64
+  %23 = add nuw nsw i64 %"70_2.0", %"0701.01144"
+  %"0720.01145" = select i1 %21, i64 4, i64 0
+  %"0735.01146" = select i1 %22, i64 8, i64 0
+  %24 = or disjoint i64 %"0687.01143", %.1142
+  %25 = or disjoint i64 %24, %"0720.01145"
+  %26 = or disjoint i64 %25, %"0735.01146"
+  %Pivot10511147 = icmp eq i64 %23, 0
+  br i1 %Pivot10511147, label %.sink.split.dup1179, label %NodeBlock.dup
 
-NodeBlock.dup1315:                                ; preds = %cond_exit_213.dup1275
-  %Pivot1316 = icmp eq i64 %23, 1
-  br i1 %Pivot1316, label %.sink.split.dup1353, label %LeafBlock.dup1331
+NodeBlock.dup:                                    ; preds = %cond_592_case_1.dup
+  %Pivot1187 = icmp eq i64 %23, 1
+  br i1 %Pivot1187, label %.sink.split.dup, label %LeafBlock.dup
 
-.sink.split.dup1353:                              ; preds = %NodeBlock.dup1315
+.sink.split.dup:                                  ; preds = %NodeBlock.dup
   call void @__quantum__qis__phasedx__body(double noundef 0x400921FB54442D18, double noundef 0.000000e+00, ptr noundef nonnull inttoptr (i64 7 to ptr))
-  br label %cond_485_case_1.dup1364
+  br label %cond_443_case_1.dup
 
-cond_485_case_1.dup1364:                          ; preds = %.sink.split.dup1353
+cond_443_case_1.dup:                              ; preds = %.sink.split.dup
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 7 to ptr), ptr noundef nonnull inttoptr (i64 10 to ptr))
   %27 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 10 to ptr))
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 6 to ptr), ptr noundef nonnull inttoptr (i64 11 to ptr))
@@ -154,11 +154,11 @@ cond_485_case_1.dup1364:                          ; preds = %.sink.split.dup1353
   %29 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 12 to ptr))
   br label %__prepare_module_record_output_final
 
-LeafBlock.dup1331:                                ; preds = %NodeBlock.dup1315
-  %SwitchLeaf1332 = icmp eq i64 %23, 2
-  br i1 %SwitchLeaf1332, label %.sink.split.dup1346, label %cond_485_case_1.dup1366
+LeafBlock.dup:                                    ; preds = %NodeBlock.dup
+  %SwitchLeaf1203 = icmp eq i64 %23, 2
+  br i1 %SwitchLeaf1203, label %.sink.split.dup1218, label %cond_443_case_1.dup1238
 
-cond_485_case_1.dup1366:                          ; preds = %LeafBlock.dup1331
+cond_443_case_1.dup1238:                          ; preds = %LeafBlock.dup
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 7 to ptr), ptr noundef nonnull inttoptr (i64 10 to ptr))
   %30 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 10 to ptr))
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 6 to ptr), ptr noundef nonnull inttoptr (i64 11 to ptr))
@@ -168,12 +168,12 @@ cond_485_case_1.dup1366:                          ; preds = %LeafBlock.dup1331
   %32 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 12 to ptr))
   br label %__prepare_module_record_output_final
 
-.sink.split.dup1346:                              ; preds = %LeafBlock.dup1331
+.sink.split.dup1218:                              ; preds = %LeafBlock.dup
   call void @__quantum__qis__phasedx__body(double noundef 0x400921FB54442D18, double noundef 0.000000e+00, ptr noundef nonnull inttoptr (i64 7 to ptr))
   call void @__quantum__qis__phasedx__body(double noundef 0x400921FB54442D18, double noundef 0.000000e+00, ptr noundef nonnull inttoptr (i64 6 to ptr))
-  br label %cond_485_case_1.dup1363
+  br label %cond_443_case_1.dup1235
 
-cond_485_case_1.dup1363:                          ; preds = %.sink.split.dup1346
+cond_443_case_1.dup1235:                          ; preds = %.sink.split.dup1218
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 7 to ptr), ptr noundef nonnull inttoptr (i64 10 to ptr))
   %33 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 10 to ptr))
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 6 to ptr), ptr noundef nonnull inttoptr (i64 11 to ptr))
@@ -183,11 +183,11 @@ cond_485_case_1.dup1363:                          ; preds = %.sink.split.dup1346
   %35 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 12 to ptr))
   br label %__prepare_module_record_output_final
 
-.sink.split.dup1307:                              ; preds = %cond_exit_213.dup1275
+.sink.split.dup1179:                              ; preds = %cond_592_case_1.dup
   call void @__quantum__qis__phasedx__body(double noundef 0x400921FB54442D18, double noundef 0.000000e+00, ptr noundef nonnull inttoptr (i64 6 to ptr))
-  br label %cond_485_case_1.dup1361
+  br label %cond_443_case_1.dup1233
 
-cond_485_case_1.dup1361:                          ; preds = %.sink.split.dup1307
+cond_443_case_1.dup1233:                          ; preds = %.sink.split.dup1179
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 7 to ptr), ptr noundef nonnull inttoptr (i64 10 to ptr))
   %36 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 10 to ptr))
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 6 to ptr), ptr noundef nonnull inttoptr (i64 11 to ptr))
@@ -197,11 +197,11 @@ cond_485_case_1.dup1361:                          ; preds = %.sink.split.dup1307
   %38 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 12 to ptr))
   br label %__prepare_module_record_output_final
 
-bb0:                                              ; preds = %cond_exit_172
+bb1:                                              ; preds = %bb0
   tail call void @__quantum__qis__phasedx__body(double noundef 0x400921FB54442D18, double noundef 0.000000e+00, ptr noundef nonnull inttoptr (i64 1 to ptr))
-  br label %cond_exit_213.dup
+  br label %cond_592_case_1.dup1148
 
-cond_exit_213.dup:                                ; preds = %bb0
+cond_592_case_1.dup1148:                          ; preds = %bb1
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 3 to ptr), ptr noundef nonnull inttoptr (i64 6 to ptr))
   %39 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 6 to ptr))
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 2 to ptr), ptr noundef nonnull inttoptr (i64 7 to ptr))
@@ -210,27 +210,27 @@ cond_exit_213.dup:                                ; preds = %bb0
   %41 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 8 to ptr))
   call void @__quantum__qis__mz__body(ptr noundef null, ptr noundef nonnull inttoptr (i64 9 to ptr))
   %42 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 9 to ptr))
-  %.1269 = zext i1 %39 to i64
-  %"0745.01270" = select i1 %40, i64 2, i64 0
-  %"0759.01271" = zext i1 %40 to i64
-  %43 = add nuw nsw i64 %"81_2.0", %"0759.01271"
-  %"0796.01272" = select i1 %41, i64 4, i64 0
-  %"0811.01273" = select i1 %42, i64 8, i64 0
-  %44 = or disjoint i64 %"0745.01270", %.1269
-  %45 = or disjoint i64 %44, %"0796.01272"
-  %46 = or disjoint i64 %45, %"0811.01273"
-  %Pivot11781274 = icmp eq i64 %43, 0
-  br i1 %Pivot11781274, label %.sink.split.dup1306, label %NodeBlock.dup
+  %.1149 = zext i1 %39 to i64
+  %"0687.01150" = select i1 %40, i64 2, i64 0
+  %"0701.01151" = zext i1 %40 to i64
+  %43 = add nuw nsw i64 %"70_2.0", %"0701.01151"
+  %"0720.01152" = select i1 %41, i64 4, i64 0
+  %"0735.01153" = select i1 %42, i64 8, i64 0
+  %44 = or disjoint i64 %"0687.01150", %.1149
+  %45 = or disjoint i64 %44, %"0720.01152"
+  %46 = or disjoint i64 %45, %"0735.01153"
+  %Pivot10511154 = icmp eq i64 %43, 0
+  br i1 %Pivot10511154, label %.sink.split.dup1180, label %NodeBlock.dup1188
 
-NodeBlock.dup:                                    ; preds = %cond_exit_213.dup
-  %Pivot1314 = icmp eq i64 %43, 1
-  br i1 %Pivot1314, label %.sink.split.dup, label %LeafBlock.dup
+NodeBlock.dup1188:                                ; preds = %cond_592_case_1.dup1148
+  %Pivot1189 = icmp eq i64 %43, 1
+  br i1 %Pivot1189, label %.sink.split.dup1226, label %LeafBlock.dup1204
 
-.sink.split.dup:                                  ; preds = %NodeBlock.dup
+.sink.split.dup1226:                              ; preds = %NodeBlock.dup1188
   call void @__quantum__qis__phasedx__body(double noundef 0x400921FB54442D18, double noundef 0.000000e+00, ptr noundef nonnull inttoptr (i64 7 to ptr))
-  br label %cond_485_case_1.dup
+  br label %cond_443_case_1.dup1237
 
-cond_485_case_1.dup:                              ; preds = %.sink.split.dup
+cond_443_case_1.dup1237:                          ; preds = %.sink.split.dup1226
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 7 to ptr), ptr noundef nonnull inttoptr (i64 10 to ptr))
   %47 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 10 to ptr))
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 6 to ptr), ptr noundef nonnull inttoptr (i64 11 to ptr))
@@ -240,11 +240,11 @@ cond_485_case_1.dup:                              ; preds = %.sink.split.dup
   %49 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 12 to ptr))
   br label %__prepare_module_record_output_final
 
-LeafBlock.dup:                                    ; preds = %NodeBlock.dup
-  %SwitchLeaf1330 = icmp eq i64 %43, 2
-  br i1 %SwitchLeaf1330, label %.sink.split.dup1345, label %cond_485_case_1.dup1365
+LeafBlock.dup1204:                                ; preds = %NodeBlock.dup1188
+  %SwitchLeaf1205 = icmp eq i64 %43, 2
+  br i1 %SwitchLeaf1205, label %.sink.split.dup1219, label %cond_443_case_1.dup1239
 
-cond_485_case_1.dup1365:                          ; preds = %LeafBlock.dup
+cond_443_case_1.dup1239:                          ; preds = %LeafBlock.dup1204
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 7 to ptr), ptr noundef nonnull inttoptr (i64 10 to ptr))
   %50 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 10 to ptr))
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 6 to ptr), ptr noundef nonnull inttoptr (i64 11 to ptr))
@@ -254,12 +254,12 @@ cond_485_case_1.dup1365:                          ; preds = %LeafBlock.dup
   %52 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 12 to ptr))
   br label %__prepare_module_record_output_final
 
-.sink.split.dup1345:                              ; preds = %LeafBlock.dup
+.sink.split.dup1219:                              ; preds = %LeafBlock.dup1204
   call void @__quantum__qis__phasedx__body(double noundef 0x400921FB54442D18, double noundef 0.000000e+00, ptr noundef nonnull inttoptr (i64 7 to ptr))
   call void @__quantum__qis__phasedx__body(double noundef 0x400921FB54442D18, double noundef 0.000000e+00, ptr noundef nonnull inttoptr (i64 6 to ptr))
-  br label %cond_485_case_1.dup1362
+  br label %cond_443_case_1.dup1236
 
-cond_485_case_1.dup1362:                          ; preds = %.sink.split.dup1345
+cond_443_case_1.dup1236:                          ; preds = %.sink.split.dup1219
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 7 to ptr), ptr noundef nonnull inttoptr (i64 10 to ptr))
   %53 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 10 to ptr))
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 6 to ptr), ptr noundef nonnull inttoptr (i64 11 to ptr))
@@ -269,11 +269,11 @@ cond_485_case_1.dup1362:                          ; preds = %.sink.split.dup1345
   %55 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 12 to ptr))
   br label %__prepare_module_record_output_final
 
-.sink.split.dup1306:                              ; preds = %cond_exit_213.dup
+.sink.split.dup1180:                              ; preds = %cond_592_case_1.dup1148
   call void @__quantum__qis__phasedx__body(double noundef 0x400921FB54442D18, double noundef 0.000000e+00, ptr noundef nonnull inttoptr (i64 6 to ptr))
-  br label %cond_485_case_1.dup1360
+  br label %cond_443_case_1.dup1234
 
-cond_485_case_1.dup1360:                          ; preds = %.sink.split.dup1306
+cond_443_case_1.dup1234:                          ; preds = %.sink.split.dup1180
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 7 to ptr), ptr noundef nonnull inttoptr (i64 10 to ptr))
   %56 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 10 to ptr))
   call void @__quantum__qis__mz__body(ptr noundef nonnull inttoptr (i64 6 to ptr), ptr noundef nonnull inttoptr (i64 11 to ptr))
@@ -283,22 +283,22 @@ cond_485_case_1.dup1360:                          ; preds = %.sink.split.dup1306
   %58 = call i1 @__quantum__rt__read_result(ptr noundef nonnull inttoptr (i64 12 to ptr))
   br label %__prepare_module_record_output_final
 
-__prepare_module_record_output_final:             ; preds = %cond_485_case_1.dup1366, %cond_485_case_1.dup1365, %cond_485_case_1.dup1364, %cond_485_case_1.dup1363, %cond_485_case_1.dup1362, %cond_485_case_1.dup1361, %cond_485_case_1.dup1360, %cond_485_case_1.dup
-  %phi.calluser.edge1373 = phi i1 [ %49, %cond_485_case_1.dup ], [ %58, %cond_485_case_1.dup1360 ], [ %38, %cond_485_case_1.dup1361 ], [ %55, %cond_485_case_1.dup1362 ], [ %35, %cond_485_case_1.dup1363 ], [ %29, %cond_485_case_1.dup1364 ], [ %52, %cond_485_case_1.dup1365 ], [ %32, %cond_485_case_1.dup1366 ]
-  %phi.calluser.edge1372 = phi i1 [ %48, %cond_485_case_1.dup ], [ %57, %cond_485_case_1.dup1360 ], [ %37, %cond_485_case_1.dup1361 ], [ %54, %cond_485_case_1.dup1362 ], [ %34, %cond_485_case_1.dup1363 ], [ %28, %cond_485_case_1.dup1364 ], [ %51, %cond_485_case_1.dup1365 ], [ %31, %cond_485_case_1.dup1366 ]
-  %phi.calluser.edge1371 = phi i1 [ %47, %cond_485_case_1.dup ], [ %56, %cond_485_case_1.dup1360 ], [ %36, %cond_485_case_1.dup1361 ], [ %53, %cond_485_case_1.dup1362 ], [ %33, %cond_485_case_1.dup1363 ], [ %27, %cond_485_case_1.dup1364 ], [ %50, %cond_485_case_1.dup1365 ], [ %30, %cond_485_case_1.dup1366 ]
-  %phi.edge1367 = phi i64 [ %46, %cond_485_case_1.dup ], [ %46, %cond_485_case_1.dup1360 ], [ %26, %cond_485_case_1.dup1361 ], [ %46, %cond_485_case_1.dup1362 ], [ %26, %cond_485_case_1.dup1363 ], [ %26, %cond_485_case_1.dup1364 ], [ %46, %cond_485_case_1.dup1365 ], [ %26, %cond_485_case_1.dup1366 ]
+__prepare_module_record_output_final:             ; preds = %cond_443_case_1.dup1239, %cond_443_case_1.dup1238, %cond_443_case_1.dup1237, %cond_443_case_1.dup1236, %cond_443_case_1.dup1235, %cond_443_case_1.dup1234, %cond_443_case_1.dup1233, %cond_443_case_1.dup
+  %phi.calluser.edge1246 = phi i1 [ %29, %cond_443_case_1.dup ], [ %38, %cond_443_case_1.dup1233 ], [ %58, %cond_443_case_1.dup1234 ], [ %35, %cond_443_case_1.dup1235 ], [ %55, %cond_443_case_1.dup1236 ], [ %49, %cond_443_case_1.dup1237 ], [ %32, %cond_443_case_1.dup1238 ], [ %52, %cond_443_case_1.dup1239 ]
+  %phi.calluser.edge1245 = phi i1 [ %28, %cond_443_case_1.dup ], [ %37, %cond_443_case_1.dup1233 ], [ %57, %cond_443_case_1.dup1234 ], [ %34, %cond_443_case_1.dup1235 ], [ %54, %cond_443_case_1.dup1236 ], [ %48, %cond_443_case_1.dup1237 ], [ %31, %cond_443_case_1.dup1238 ], [ %51, %cond_443_case_1.dup1239 ]
+  %phi.calluser.edge1244 = phi i1 [ %27, %cond_443_case_1.dup ], [ %36, %cond_443_case_1.dup1233 ], [ %56, %cond_443_case_1.dup1234 ], [ %33, %cond_443_case_1.dup1235 ], [ %53, %cond_443_case_1.dup1236 ], [ %47, %cond_443_case_1.dup1237 ], [ %30, %cond_443_case_1.dup1238 ], [ %50, %cond_443_case_1.dup1239 ]
+  %phi.edge1240 = phi i64 [ %26, %cond_443_case_1.dup ], [ %26, %cond_443_case_1.dup1233 ], [ %46, %cond_443_case_1.dup1234 ], [ %26, %cond_443_case_1.dup1235 ], [ %46, %cond_443_case_1.dup1236 ], [ %46, %cond_443_case_1.dup1237 ], [ %26, %cond_443_case_1.dup1238 ], [ %46, %cond_443_case_1.dup1239 ]
   call void @__quantum__rt__bool_record_output(i1 noundef %0, ptr noundef nonnull @0)
   call void @__quantum__rt__bool_record_output(i1 noundef %1, ptr noundef nonnull @1)
   call void @__quantum__rt__bool_record_output(i1 noundef %phi.edge, ptr noundef nonnull @2)
-  call void @__quantum__rt__bool_record_output(i1 noundef %phi.edge1256, ptr noundef nonnull @3)
-  call void @__quantum__rt__bool_record_output(i1 noundef %phi.edge1257, ptr noundef nonnull @4)
-  call void @__quantum__rt__bool_record_output(i1 noundef %phi.edge1258, ptr noundef nonnull @5)
-  call void @__quantum__rt__int_record_output(i64 noundef %"81_2.0", ptr noundef nonnull @6)
-  call void @__quantum__rt__int_record_output(i64 noundef %phi.edge1367, ptr noundef nonnull @7)
-  call void @__quantum__rt__bool_record_output(i1 noundef %phi.calluser.edge1372, ptr noundef nonnull @8)
-  call void @__quantum__rt__bool_record_output(i1 noundef %phi.calluser.edge1371, ptr noundef nonnull @9)
-  call void @__quantum__rt__bool_record_output(i1 noundef %phi.calluser.edge1373, ptr noundef nonnull @10)
+  call void @__quantum__rt__bool_record_output(i1 noundef %phi.edge1129, ptr noundef nonnull @3)
+  call void @__quantum__rt__bool_record_output(i1 noundef %phi.edge1130, ptr noundef nonnull @4)
+  call void @__quantum__rt__bool_record_output(i1 noundef %phi.edge1131, ptr noundef nonnull @5)
+  call void @__quantum__rt__int_record_output(i64 noundef %"70_2.0", ptr noundef nonnull @6)
+  call void @__quantum__rt__int_record_output(i64 noundef %phi.edge1240, ptr noundef nonnull @7)
+  call void @__quantum__rt__bool_record_output(i1 noundef %phi.calluser.edge1245, ptr noundef nonnull @8)
+  call void @__quantum__rt__bool_record_output(i1 noundef %phi.calluser.edge1244, ptr noundef nonnull @9)
+  call void @__quantum__rt__bool_record_output(i1 noundef %phi.calluser.edge1246, ptr noundef nonnull @10)
   ret void
 }
 
