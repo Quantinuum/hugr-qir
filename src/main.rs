@@ -4,7 +4,7 @@ use anyhow::Result;
 use clap::Parser as _;
 use clap_verbosity_flag::log::Level;
 use hugr::llvm::inkwell;
-use hugr_qir::cli::Cli;
+use hugr_qir::{Cli, CompilationError};
 
 fn main_impl(mut args: Cli) -> Result<()> {
     let context = inkwell::context::Context::create();
@@ -21,9 +21,7 @@ fn main() -> ExitCode {
         Ok(_) => ExitCode::SUCCESS,
         Err(e) => {
             if report_err {
-                if let Some(expected) =
-                    e.downcast_ref::<hugr_qir::compilation_error::CompilationError>()
-                {
+                if let Some(expected) = e.downcast_ref::<CompilationError>() {
                     eprintln!("Compilation failed: {expected}");
                 } else {
                     eprintln!(

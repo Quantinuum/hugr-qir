@@ -34,7 +34,7 @@ use tket::passes::{ComposablePass, PassScope, WithScope};
 /// Errors reported while converting a statically-known indirect call.
 #[derive(Debug)]
 #[non_exhaustive]
-pub enum DevirtualizeDirectCallsError {
+pub(super) enum DevirtualizeDirectCallsError {
     /// The loaded function's type arguments cannot instantiate its signature.
     InvalidSignature(SignatureError),
     /// A malformed indirect call is missing a required value argument.
@@ -97,7 +97,7 @@ impl From<SignatureError> for DevirtualizeDirectCallsError {
 /// to infer targets for arbitrary first-class function values. The returned
 /// count is the number of calls rewritten.
 #[derive(Clone, Debug, Default)]
-pub struct DevirtualizeDirectCallsPass {
+pub(super) struct DevirtualizeDirectCallsPass {
     scope: PassScope,
 }
 

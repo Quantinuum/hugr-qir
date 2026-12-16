@@ -1,13 +1,13 @@
-pub mod array_codegen;
-pub mod futures_ext;
+pub(super) mod array_codegen;
+mod futures_ext;
 pub(crate) mod int_ext;
-pub mod measurement_ext;
-pub mod qsystem_ext;
-pub mod random_ext;
-pub mod result_ext;
-pub mod tket2_ext;
-pub mod utils_ext;
-pub mod wasm_ext;
+mod measurement_ext;
+mod qsystem_ext;
+pub(super) mod random_ext;
+mod result_ext;
+mod tket2_ext;
+pub(super) mod utils_ext;
+pub(super) mod wasm_ext;
 
 use anyhow::{Result, bail, ensure};
 use hugr::{
@@ -33,7 +33,6 @@ use inkwell::{
 use itertools::Itertools;
 use tket::extension::measurement;
 use tket::passes::utils::unpack_container::type_unpack::is_array_of;
-use tket_qsystem;
 
 use crate::qir::array_codegen::{load_array_elements, load_borrow_array_elements};
 use hugr_llvm::{
@@ -44,7 +43,7 @@ use tket_qsystem::extension::futures;
 
 #[derive(Clone, Debug)]
 /// Customises how we lower prelude ops, types, and constants.
-pub struct QirPreludeCodegen;
+pub(super) struct QirPreludeCodegen;
 
 impl PreludeCodegen for QirPreludeCodegen {
     fn qubit_type<'c>(&self, session: &TypingSession<'c, '_>) -> impl BasicType<'c> {
@@ -263,7 +262,7 @@ fn emit_qis_qalloc<'c, H: HugrView<Node = Node>>(
 }
 
 #[derive(Clone, Debug)]
-pub struct QirCodegenExtension;
+pub(super) struct QirCodegenExtension;
 
 impl CodegenExtension for QirCodegenExtension {
     fn add_extension<'a, H: HugrView<Node = Node> + 'a>(

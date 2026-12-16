@@ -29,19 +29,19 @@ use tket_qsystem::extension::wasm::WasmType;
 use wasmparser::{Export, ExternalKind, FuncType, Payload, TypeRef, ValType};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct WasmFuncInfo {
-    pub export_name: Option<String>,
-    pub params: Vec<ValType>,
-    pub results: Vec<ValType>,
+struct WasmFuncInfo {
+    export_name: Option<String>,
+    params: Vec<ValType>,
+    results: Vec<ValType>,
 }
 
-pub struct WasmCodegen {
+pub(crate) struct WasmCodegen {
     funcs: BTreeMap<u64, WasmFuncInfo>,
     wasm_file: Option<String>,
 }
 
 impl WasmCodegen {
-    pub fn new(wasm_file: &Option<String>) -> Self {
+    pub(crate) fn new(wasm_file: &Option<String>) -> Self {
         let mut funcs = BTreeMap::new();
         if let Some(wasm_file) = wasm_file {
             // This is the only place the wasm file is actually read
@@ -57,7 +57,7 @@ impl WasmCodegen {
 
 // Read in the wasm functions from the wasm file
 // Save signatures for later validation if a function is actually required
-pub fn wasm_funcs_from_wasm_file(wasm_file_path: &String) -> Result<BTreeMap<u64, WasmFuncInfo>> {
+fn wasm_funcs_from_wasm_file(wasm_file_path: &String) -> Result<BTreeMap<u64, WasmFuncInfo>> {
     let bytes = fs::read(wasm_file_path)
         .map_err(|e| anyhow!("Could not read WASM file `{wasm_file_path}`: {e}"))?;
     let mut types: Vec<FuncType> = Vec::new();
