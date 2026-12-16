@@ -38,7 +38,7 @@ def test_signed_random_int_execution(draw_bits: int, signed_draw: int) -> None:
     assert isinstance(qir, str)
     llvm.initialize_native_target()
     llvm.initialize_native_asmprinter()
-    machine = llvm.Target.from_default_triple().create_target_machine()
+    machine = llvm.Target.from_default_triple().create_target_machine(jit=True)
     recorded: dict[bytes, int] = {}
 
     def record_output(value: int, tag: bytes) -> None:
@@ -59,17 +59,18 @@ def test_signed_random_int_execution(draw_bits: int, signed_draw: int) -> None:
             record_output
         ),
     }
-    with (
-        llvm.parse_assembly(qir) as module,
-        llvm.create_mcjit_compiler(module, machine) as engine,
-    ):
+    with llvm.parse_assembly(qir) as module:
+        # Windows MCJIT uses ELF even though native QIR has a COFF data layout.
+        module.triple = machine.triple
+        module.data_layout = str(machine.target_data)
         (entrypoint,) = (f.name for f in module.functions if not f.is_declaration)
-        for name, callback in callbacks.items():
-            address = cast(callback, c_void_p).value
-            assert address is not None
-            engine.add_global_mapping(module.get_function(name), address)
-        engine.finalize_object()
-        CFUNCTYPE(None)(engine.get_function_address(entrypoint))()
+        with llvm.create_mcjit_compiler(module, machine) as engine:
+            for name, callback in callbacks.items():
+                address = cast(callback, c_void_p).value
+                assert address is not None
+                engine.add_global_mapping(module.get_function(name), address)
+            engine.finalize_object()
+            CFUNCTYPE(None)(engine.get_function_address(entrypoint))()
 
     assert recorded == {
         b"draw": signed_draw,
