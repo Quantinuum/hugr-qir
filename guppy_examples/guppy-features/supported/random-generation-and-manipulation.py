@@ -28,11 +28,9 @@ def main() -> None:
 
     shot_ = nat(shot)
     random_nr_ = nat(random_nr)
-    random_nr2_ = nat(random_nr2)
 
     output("shot_", shot_)
     output("random_nr_", random_nr_)
-    output("random_nr2_", random_nr2_)
 
     q = qubit()
     mod3 = random_nr_ % 3

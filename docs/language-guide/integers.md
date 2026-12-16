@@ -3,6 +3,20 @@
 Most integer arithmetic is supported for both Guppy's signed `int` type and
 unsigned `nat` type. Exponentiation, division, and modulo have restrictions on H2.
 
+## Random integers
+
+`RNG.random_int()` returns a Guppy `int` in the signed 32-bit range
+`[-2**31, 2**31)`. Converting a draw to `nat` can panic if the value is
+negative. On H2, the compiler must be able to prove the value is nonnegative
+at the conversion, for example inside a branch guarded by `draw >= 0`.
+
+For nonnegative draws below a chosen limit, use `RNG.random_int_bounded(bound)`
+with `0 < bound < 2**31`. The result is a Guppy `int` in `[0, bound)` and
+can be converted to `nat`.
+
+To interpret all 32 bits of a draw as an unsigned value in `[0, 2**32)`,
+use `nat(draw & (2**32 - 1))`.
+
 ## Exponentiation
 
 Integer exponentiation (`**`) uses binary exponentiation for constant and
