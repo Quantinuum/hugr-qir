@@ -30,6 +30,7 @@ pub(super) struct RotationCodegenExtension<PCG> {
 }
 
 lazy_static! {
+    /// The default panic diagnostic for `from_halfturns_unchecked` on NaN or infinity.
     static ref DEFAULT_FROM_HALFTURNS_ERROR: ConstError =
         ConstError::new(1, "tket2.rotation.from_halfturns_unchecked failed");
 }
