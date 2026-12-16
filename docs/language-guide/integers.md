@@ -14,6 +14,9 @@ For nonnegative draws below a chosen limit, use `RNG.random_int_bounded(bound)`
 with `0 < bound < 2**31`. The result is a Guppy `int` in `[0, bound)` and
 can be converted to `nat`.
 
+To interpret all 32 bits of a draw as an unsigned value in `[0, 2**32)`,
+use `nat(draw & (2**32 - 1))`.
+
 ## Exponentiation
 
 Integer exponentiation (`**`) uses binary exponentiation for constant and

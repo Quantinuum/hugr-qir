@@ -55,6 +55,20 @@ def unguarded_random_to_nat() -> None:
 
 @guppy
 @no_type_check
+def guarded_random_to_nat() -> None:
+    rng = RNG(4)
+    draw = rng.random_int()
+    rng.discard()
+    value = nat(1)
+    if draw >= 0:
+        value = nat(draw)
+    output("value", value)
+    q = qubit()
+    output("q", measure(q).read())
+
+
+@guppy
+@no_type_check
 def choose_values() -> tuple[nat, nat]:
     shot = nat(get_current_shot())
     rng = RNG(4)
@@ -116,6 +130,11 @@ def test_random_int_to_nat_keeps_panic() -> None:
         Exception, match="Program may panic: is_to_u called on negative value"
     ):
         guppy_to_qir_str(unguarded_random_to_nat, validate_qir=False)
+
+
+def test_random_int_to_nat_is_safe_with_nonnegative_guard() -> None:
+    qir = guppy_to_qir_str(guarded_random_to_nat, validate_qir=True)
+    assert "@abort" not in qir
 
 
 def test_range_survives_helper_branch_tuple_and_array() -> None:
