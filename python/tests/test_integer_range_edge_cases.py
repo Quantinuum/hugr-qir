@@ -21,8 +21,9 @@ from hugr_qir.guppy_to_qir import guppy_to_qir_str
 @no_type_check
 def wide_unsigned_dividend() -> None:
     rng = RNG(4)
-    left = nat(rng.random_int())
-    right = nat(rng.random_int())
+    mask = 2**32 - 1
+    left = nat(rng.random_int() & mask)
+    right = nat(rng.random_int() & mask)
     rng.discard()
     # The product can exceed INT_MAX without overflowing unsigned i64.
     quotient = (left * right) // nat(3)
@@ -39,6 +40,17 @@ def random_value_as_bound() -> None:
     value = rng.random_int_bounded(bound)
     rng.discard()
     output("value", value)
+    q = qubit()
+    output("q", measure(q).read())
+
+
+@guppy
+@no_type_check
+def unguarded_random_to_nat() -> None:
+    rng = RNG(4)
+    value = rng.random_int()
+    rng.discard()
+    output("value", nat(value))
 
 
 @guppy
@@ -46,7 +58,7 @@ def random_value_as_bound() -> None:
 def choose_values() -> tuple[nat, nat]:
     shot = nat(get_current_shot())
     rng = RNG(4)
-    random_value = nat(rng.random_int())
+    random_value = nat(rng.random_int_bounded(17))
     rng.discard()
     if shot % nat(2) == nat(0):
         return shot, random_value
@@ -92,9 +104,18 @@ def test_wide_unsigned_dividend_currently_reaches_udiv() -> None:
     assert "@abort" not in qir
 
 
-def test_random_bound_retains_signed_narrowing_check() -> None:
-    with pytest.raises(Exception, match="Program may panic"):
-        guppy_to_qir_str(random_value_as_bound, validate_qir=False)
+def test_random_int_fits_a_signed_32_bit_bound() -> None:
+    qir = guppy_to_qir_str(random_value_as_bound, validate_qir=True)
+    random_value = re.search(r"(%\w+) = .*call i32 @___random_int\(\)", qir)
+    assert random_value is not None
+    assert f"@___random_int_bounded(i32 {random_value[1]})" in qir
+
+
+def test_random_int_to_nat_keeps_panic() -> None:
+    with pytest.raises(
+        Exception, match="Program may panic: is_to_u called on negative value"
+    ):
+        guppy_to_qir_str(unguarded_random_to_nat, validate_qir=False)
 
 
 def test_range_survives_helper_branch_tuple_and_array() -> None:

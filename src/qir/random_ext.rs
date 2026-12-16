@@ -114,15 +114,12 @@ impl<'c, H: HugrView<Node = Node>> RandomEmitter<'c, '_, '_, H> {
 
     /// Function to help lower the `tket.qsystem.random` extension.
     ///
-    /// H2's RandomInt returns all 32 random bits as an unsigned value.
-    /// RandomIntBounded accepts an unsigned bound up to 2^32 - 1 and returns
-    /// a value strictly below it. Neither result is restricted to signed i32;
-    /// widening must use zero extension rather than a nonnegative i32 range hint.
+    /// RandomInt returns all 32 random bits. Guppy's signed widening
+    /// interprets them as a signed 32-bit integer.
     ///
-    /// Guppy currently narrows the bound as a signed i32: positive bounds above
-    /// 2^31 - 1 panic, but negative bounds pass and H2 interprets their bit patterns
-    /// as unsigned (e.g. -1 becomes 2^32 - 1). This frontend/runtime discrepancy
-    /// is preserved here; supporting large positive bounds requires a Guppy fix.
+    /// H2 interprets the RandomIntBounded argument and result as unsigned
+    /// 32-bit integers. The result is below the bound, which can be as large
+    /// as 2^32 - 1 when the input has its high bit set.
     fn emit(&self, args: EmitOpArgs<'c, '_, ExtensionOp, H>, op: RandomOp) -> Result<()> {
         match op {
             RandomOp::RandomInt => {
