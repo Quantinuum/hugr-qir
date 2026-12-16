@@ -37,7 +37,9 @@ def wide_unsigned_dividend() -> None:
 def random_value_as_bound() -> None:
     rng = RNG(4)
     bound = rng.random_int()
-    value = rng.random_int_bounded(bound)
+    value = 0
+    if bound > 0:
+        value = rng.random_int_bounded(bound)
     rng.discard()
     output("value", value)
     q = qubit()
