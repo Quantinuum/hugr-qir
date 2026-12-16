@@ -42,7 +42,7 @@ use tket_qsystem::extension::{random::RandomOp, utils::UtilsOp};
 /// `iwiden_u`, since the producer's value is unsigned independently of how
 /// Guppy subsequently uses it. The now-redundant conversion is then bypassed.
 #[derive(Clone, Debug, Default)]
-pub struct RemoveKnownNonNegativeChecksPass {
+pub(super) struct RemoveKnownNonNegativeChecksPass {
     scope: PassScope,
 }
 

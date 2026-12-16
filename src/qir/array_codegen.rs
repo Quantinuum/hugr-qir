@@ -127,7 +127,7 @@ fn load_elements_from_pointer<'c, H: HugrView<Node = Node>>(
 
 /// Lowers ordinary fixed-size arrays to temporary stack storage.
 #[derive(Clone, Debug, Default)]
-pub struct QirArrayCodegen;
+pub(crate) struct QirArrayCodegen;
 
 impl ArrayCodegen for QirArrayCodegen {
     fn emit_allocate_array<'c, H: HugrView<Node = Node>>(
@@ -154,7 +154,7 @@ impl ArrayCodegen for QirArrayCodegen {
 /// use stack allocations, allowing LLVM to remove them when all indexing is
 /// statically resolvable.
 #[derive(Clone, Debug, Default)]
-pub struct QirBorrowArrayCodegen;
+pub(crate) struct QirBorrowArrayCodegen;
 
 impl BorrowArrayCodegen for QirBorrowArrayCodegen {
     fn emit_panic<H: HugrView<Node = Node>>(
