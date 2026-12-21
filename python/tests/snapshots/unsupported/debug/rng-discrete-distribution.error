@@ -1,0 +1,1 @@
+Compilation failed: Unsupported random operation: RandomFloat (at guppy_examples/guppy-features/unsupported/rng-discrete-distribution.py:14, guppylang/std/qsystem/random.py:138)

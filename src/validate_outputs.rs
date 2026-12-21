@@ -3,13 +3,28 @@
 use std::collections::{HashMap, HashSet};
 
 use anyhow::Result;
+use hugr::extension::simple_op::MakeExtensionOp;
+use hugr::{Hugr, HugrView, Node};
+use tket_qsystem::extension::result::ResultOp;
 
 use crate::compilation_error::CompilationError;
+use crate::guppy_source_locations::SourceLocationId;
 use crate::inkwell::{
     module::Module,
-    values::{BasicValueEnum, CallSiteValue, InstructionOpcode, Operand, PointerValue},
+    values::{
+        BasicValueEnum, CallSiteValue, InstructionOpcode, InstructionValue, Operand, PointerValue,
+    },
 };
 use crate::llvm_unroll::ensure_no_loops;
+
+pub(crate) fn hugr_output_tags(
+    hugr: &impl HugrView<Node = Node>,
+) -> impl Iterator<Item = (Node, String)> {
+    hugr.nodes().filter_map(|node| {
+        let op = hugr.get_optype(node).as_extension_op()?;
+        Some((node, ResultOp::from_extension_op(op).ok()?.tag))
+    })
+}
 
 pub(crate) struct RequiredOperationsCheck {
     has_output: bool,
@@ -61,6 +76,8 @@ fn output_tag(tag: &str) -> (&str, Option<u64>) {
 fn conditionally_selected_tag_error<'ctx>(
     pointer: Option<PointerValue<'ctx>>,
     strings: &HashMap<PointerValue<'ctx>, String>,
+    record_output: InstructionValue<'ctx>,
+    source_hugr: Option<&Hugr>,
 ) -> CompilationError {
     let mut pending = pointer.into_iter().collect::<Vec<_>>();
     let mut visited = HashSet::new();
@@ -91,6 +108,21 @@ fn conditionally_selected_tag_error<'ctx>(
     }
     tags.sort_unstable();
     tags.dedup();
+    // LLVM can merge the recording calls and discard their distinct locations.
+    // The tags still identify the original HUGR output operations.
+    let mut locations = source_hugr
+        .into_iter()
+        .flat_map(|hugr| {
+            let tags = &tags;
+            hugr_output_tags(hugr).filter_map(move |(node, tag)| {
+                tags.binary_search(&tag.as_str()).ok()?;
+                SourceLocationId::from_node(hugr, node)
+            })
+        })
+        .collect::<Vec<_>>();
+    if locations.is_empty() {
+        locations.extend(SourceLocationId::from_instruction(record_output));
+    }
     let description = if tags.is_empty() {
         "a conditionally selected output tag".to_owned()
     } else {
@@ -104,7 +136,7 @@ fn conditionally_selected_tag_error<'ctx>(
     };
     CompilationError::new(format!(
         "Detected {description}. Each tag must be output exactly once on every run. Move the output outside conditional branches and loops."
-    ))
+    )).at(locations)
 }
 
 /// Require a single call site per scalar output or array element, executed on
@@ -114,6 +146,7 @@ fn conditionally_selected_tag_error<'ctx>(
 pub(crate) fn validate_outputs(
     module: &Module,
     max_loop_unroll: usize,
+    source_hugr: Option<&Hugr>,
 ) -> Result<RequiredOperationsCheck> {
     let graphs = ensure_no_loops(module, max_loop_unroll)?;
     let strings = module
@@ -136,7 +169,7 @@ pub(crate) fn validate_outputs(
     let mut unreachable_outputs = Vec::new();
     for graph in graphs {
         let required = graph.required_on_return_paths();
-        let mut tags = HashMap::<&str, HashSet<Option<u64>>>::new();
+        let mut tags = HashMap::<&str, HashMap<Option<u64>, _>>::new();
         for (i, block) in graph.blocks.iter().enumerate() {
             for inst in block.get_instructions() {
                 let Ok(call) = CallSiteValue::try_from(inst) else {
@@ -165,17 +198,28 @@ pub(crate) fn validate_outputs(
                 };
                 let tag = tag_pointer
                     .and_then(|pointer| strings.get(&pointer))
-                    .ok_or_else(|| conditionally_selected_tag_error(tag_pointer, &strings))?;
+                    .ok_or_else(|| {
+                        conditionally_selected_tag_error(tag_pointer, &strings, inst, source_hugr)
+                    })?;
                 let (user_tag, array_index) = output_tag(tag);
                 let indices = tags.entry(user_tag).or_default();
-                let duplicate = indices.contains(&None)
+                let duplicate = indices.contains_key(&None)
                     || (array_index.is_none() && !indices.is_empty())
-                    || !indices.insert(array_index);
+                    || indices.contains_key(&array_index);
                 if duplicate {
-                    return Err(CompilationError::new(format!("Detected duplicate output tag {user_tag:?} after optimization. Every output tag must have a single call site. Move output calls outside of loops")).into());
+                    let locations = indices
+                        .iter()
+                        .filter(|(index, _)| {
+                            index.is_none() || array_index.is_none() || **index == array_index
+                        })
+                        .map(|(_, previous)| *previous)
+                        .chain([inst])
+                        .filter_map(SourceLocationId::from_instruction);
+                    return Err(CompilationError::new(format!("Detected duplicate output tag {user_tag:?} after optimization. Every output tag must have a single call site. Move output calls outside of loops")).at(locations).into());
                 }
+                indices.insert(array_index, inst);
                 if !required[i] {
-                    return Err(CompilationError::new(format!("Detected conditional output tag {user_tag:?}. Each tag must be output exactly once on every run. Move the output outside conditional branches and loops.")).into());
+                    return Err(CompilationError::new(format!("Detected conditional output tag {user_tag:?}. Each tag must be output exactly once on every run. Move the output outside conditional branches and loops.")).at(SourceLocationId::from_instruction(inst)).into());
                 }
             }
         }
@@ -252,7 +296,7 @@ mod tests {
             ))
             .unwrap();
         module.verify().unwrap();
-        validate_outputs(&module, crate::DEFAULT_MAX_LOOP_UNROLL)?.validate_required()
+        validate_outputs(&module, crate::DEFAULT_MAX_LOOP_UNROLL, None)?.validate_required()
     }
 
     #[test]

@@ -1,1 +1,2 @@
 Compilation failed: Program always panics: Array element is already borrowed
+Hint: Recompile from Guppy with `debug_mode=True` using `guppy_to_qir_str` or `guppy_to_qir_bytes` to get source locations.

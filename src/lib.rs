@@ -7,7 +7,6 @@ use anyhow::{Result, bail};
 use clap_verbosity_flag::log::Level;
 use hugr::HugrView;
 use hugr::core::Visibility;
-use hugr::extension::simple_op::MakeExtensionOp;
 use hugr::llvm::CodegenExtsBuilder;
 use hugr::llvm::custom::CodegenExtsMap;
 use hugr::llvm::emit::{EmitHugr, Namer};
@@ -23,8 +22,8 @@ use inkwell::module::{Linkage, Module};
 use inkwell::passes::PassBuilderOptions;
 use inkwell::targets::TargetMachine;
 use inkwell::values::UnnamedAddress;
-use inkwell::values::{CallSiteValue, FunctionValue, PointerValue};
-use qir::{QirCodegenExtension, QirPreludeCodegen};
+use inkwell::values::{CallSiteValue, FunctionValue, InstructionValue, PointerValue};
+use qir::{QUBIT_ALLOCATE, QirCodegenExtension, QirPreludeCodegen};
 use rotation::RotationCodegenExtension;
 use target::CompileTarget;
 use tket::passes::{
@@ -35,6 +34,7 @@ pub mod cli;
 pub mod compilation_error;
 mod control_flow;
 pub mod devirtualize;
+mod guppy_source_locations;
 pub mod known_nonnegative;
 mod llvm_unroll;
 pub mod lower_integer_division;
@@ -45,7 +45,12 @@ pub mod validate_outputs;
 pub mod validate_panic;
 
 use crate::cli::CliOptimizationLevel;
+use crate::compilation_error::CompilationError;
 use crate::devirtualize::DevirtualizeDirectCallsPass;
+use crate::guppy_source_locations::{
+    GUPPY_DEBUG_HINT, GuppySourceLocations, SourceLocationId, is_guppy_without_debug_info,
+    track_extension_sources,
+};
 use crate::known_nonnegative::RemoveKnownNonNegativeChecksPass;
 use crate::llvm_unroll::{configure_forced_unrolling, ensure_no_loops};
 use crate::lower_integer_division::{
@@ -60,12 +65,11 @@ use crate::qir::int_ext::IntPowCodegenExtension;
 use crate::qir::random_ext::RandomCodegenExtension;
 use crate::qir::utils_ext::UtilsCodegenExtension;
 use crate::qir::wasm_ext::WasmCodegen;
-use crate::validate_outputs::validate_outputs;
-use crate::validate_panic::validate_no_panic;
+use crate::validate_outputs::{hugr_output_tags, validate_outputs};
+use crate::validate_panic::{validate_no_panic, validate_no_panic_with_source};
 use itertools::Itertools;
 use tket::passes::inline_funcs::inline_acyclic_scoped;
 use tket_qsystem::QSystemPlatform;
-use tket_qsystem::extension::result::ResultOp;
 
 #[cfg(feature = "py")]
 mod py;
@@ -83,6 +87,8 @@ pub mod rotation;
 #[non_exhaustive]
 pub struct CompileArgs {
     pub debug: u8,
+    /// Input debug locations still belong to their original Guppy functions.
+    pub guppy_source_scopes_preserved: bool,
 
     /// None means no output
     pub verbosity: Option<Level>,
@@ -100,6 +106,7 @@ impl Default for CompileArgs {
     fn default() -> Self {
         Self {
             debug: 0,
+            guppy_source_scopes_preserved: false,
             verbosity: None,
             validate: false,
             qsystem_pass: true,
@@ -143,6 +150,14 @@ impl CompileArgs {
     /// TODO: Change to "hugr: &mut impl HugrMut" once QSeriesPass works on &mut impl HugrMut
     /// TODO: Set platform to H2 once supported in tket-qsystem. Make configurable from args if/when we move to supporting the NG systems
     pub fn hugr_to_hugr(&self, hugr: &mut Hugr) -> Result<()> {
+        self.prepare_hugr(hugr, None)
+    }
+
+    fn prepare_hugr(
+        &self,
+        hugr: &mut Hugr,
+        sources: Option<&mut GuppySourceLocations>,
+    ) -> Result<()> {
         if self.validate {
             hugr.validate()?;
         }
@@ -164,6 +179,9 @@ impl CompileArgs {
         // expansion work in code that will be removed anyway.
         self.remove_dead_functions(hugr)?;
         self.inline_calls(hugr)?;
+        if let Some(sources) = sources {
+            sources.record_call_sites(hugr);
+        }
         self.remove_dead_functions(hugr)?;
         self.normalize_hugr(hugr)?;
         RemoveKnownNonNegativeChecksPass::default().run(hugr)?;
@@ -284,15 +302,27 @@ impl CompileArgs {
         Ok(ctm)
     }
 
-    /// TODO: Use hugr-llvm debug info <https://github.com/Quantinuum/hugr-qir/issues/363>
     pub fn hugr_to_llvm<'c>(&self, hugr: &Hugr, context: &'c Context) -> Result<Module<'c>> {
-        let extensions = self.codegen_extensions().into();
+        self.hugr_to_llvm_with_debug_info(hugr, context, EmitDebugInfo::Exclude)
+    }
+
+    fn hugr_to_llvm_with_debug_info<'c>(
+        &self,
+        hugr: &Hugr,
+        context: &'c Context,
+        debug_info: EmitDebugInfo,
+    ) -> Result<Module<'c>> {
+        let extensions = self.codegen_extensions();
+        let extensions = match debug_info {
+            EmitDebugInfo::Include { .. } => track_extension_sources(hugr, extensions),
+            EmitDebugInfo::Exclude => extensions,
+        };
         let namer = Rc::new(Namer::new("__hugr__.", true));
         let module = context.create_module(self.module_name().as_ref());
-        let emit = EmitHugr::new(context, module, namer.clone(), extensions);
+        let emit = EmitHugr::new(context, module, namer.clone(), extensions.into());
 
         let module = emit
-            .emit_module(hugr.fat_root().unwrap(), EmitDebugInfo::Exclude)?
+            .emit_module(hugr.fat_root().unwrap(), debug_info)?
             .finish()
             .0;
 
@@ -310,7 +340,13 @@ impl CompileArgs {
         ensure_no_loops(&module, self.max_loop_unroll)?;
         check_only_one_non_trivial_function(&module);
 
-        let qubit_count: u64 = replace_int_opque_pointer(&module, "__quantum__rt__qubit_allocate")?;
+        let track_allocations = matches!(debug_info, EmitDebugInfo::Include { .. });
+        let mut allocation_sites = HashSet::new();
+        let qubit_count = replace_pointer_calls(&module, QUBIT_ALLOCATE, |instruction| {
+            if track_allocations {
+                allocation_sites.extend(SourceLocationId::from_instruction(instruction));
+            }
+        })?;
         let result_count: u64 = replace_int_opque_pointer(&module, "__QIR__CONV_Qubit_TO_Result")?;
 
         if let CompileTarget::QuantinuumHardware = self.target
@@ -318,7 +354,7 @@ impl CompileArgs {
         {
             return Err(compilation_error::CompilationError::new(format!(
                 "Program requires more than 56 qubits ({qubit_count}) and therefore cannot be run on H2"
-            )).into());
+            )).at(allocation_sites).into());
         }
 
         add_module_metadata(&namer, hugr, &module, qubit_count, result_count)?;
@@ -328,13 +364,50 @@ impl CompileArgs {
     }
 
     pub fn compile<'c>(&self, hugr: &mut Hugr, context: &'c Context) -> Result<Module<'c>> {
-        self.hugr_to_hugr(hugr)?;
-        let module = self.hugr_to_llvm(hugr, context)?;
+        let guppy_sources = GuppySourceLocations::capture(hugr, self.guppy_source_scopes_preserved);
+        let suggest_debug_mode = is_guppy_without_debug_info(hugr);
+        let error = match self.compile_module(hugr, context, EmitDebugInfo::Exclude, None) {
+            Ok(module) => return Ok(module),
+            Err(error) => error,
+        };
+        if let Some((mut diagnostic_hugr, mut sources)) = guppy_sources
+            && let Some(diagnostic) = self.diagnose(&mut diagnostic_hugr, &mut sources, &error)
+        {
+            return Err(diagnostic);
+        }
+        if suggest_debug_mode
+            && error
+                .downcast_ref::<CompilationError>()
+                .is_some_and(|error| error.is_panic)
+        {
+            return Err(CompilationError::new(format!("{error}\n{GUPPY_DEBUG_HINT}")).into());
+        }
+        Err(error)
+    }
+
+    fn compile_module<'c>(
+        &self,
+        hugr: &mut Hugr,
+        context: &'c Context,
+        debug_info: EmitDebugInfo,
+        mut sources: Option<&mut GuppySourceLocations>,
+    ) -> Result<Module<'c>> {
+        self.prepare_hugr(hugr, sources.as_deref_mut())?;
+        let module = self.hugr_to_llvm_with_debug_info(hugr, context, debug_info)?;
 
         let target = self.optimize_module_llvm(&module)?;
         validate_integer_division(&module)?;
-        validate_no_panic(&module)?;
-        let operations = validate_outputs(&module, self.max_loop_unroll)?;
+        match sources.as_ref() {
+            Some(sources) => {
+                validate_no_panic_with_source(&module, |inst| sources.format_location(inst))?
+            }
+            None => validate_no_panic(&module)?,
+        }
+        let operations = validate_outputs(
+            &module,
+            self.max_loop_unroll,
+            sources.is_some().then_some(&*hugr),
+        )?;
         lower_resource_selects_and_phis(&module, &target, self.max_loop_unroll)?;
         lower_float_selects_and_phis(&module, &target)?;
         lower_integer_division(&module)?;
@@ -347,6 +420,52 @@ impl CompileArgs {
         add_generator_metadata(&module, GENERATOR_NAME_KEY, env!("CARGO_PKG_NAME"));
         add_generator_metadata(&module, GENERATOR_VERSION_KEY, &generator_version());
         Ok(module)
+    }
+
+    fn diagnose(
+        &self,
+        hugr: &mut Hugr,
+        sources: &mut GuppySourceLocations,
+        original: &anyhow::Error,
+    ) -> Option<anyhow::Error> {
+        // Keep the diagnostic IR separate from the module returned to the caller.
+        let context = Context::create();
+        self.target.initialise();
+        let target = self.target.machine(self.opt_level.into());
+        let ptr_bits = target.get_target_data().get_pointer_byte_size(None) * 8;
+        let diagnostic = self
+            .compile_module(
+                hugr,
+                &context,
+                EmitDebugInfo::Include { ptr_bits },
+                Some(sources),
+            )
+            .err()?;
+        let expected = diagnostic.downcast_ref::<CompilationError>();
+        if expected.is_some_and(|error| error.is_panic)
+            && original
+                .downcast_ref::<CompilationError>()
+                .is_some_and(|error| error.is_panic)
+        {
+            return Some(diagnostic);
+        }
+        if diagnostic.root_cause().to_string() != original.root_cause().to_string() {
+            return None;
+        }
+        let locations = sources.format_locations(
+            expected
+                .into_iter()
+                .flat_map(|error| error.locations.iter().copied())
+                .chain(diagnostic.downcast_ref::<SourceLocationId>().copied()),
+        );
+        if locations.is_empty() {
+            return None;
+        }
+        if let Some(original) = original.downcast_ref::<CompilationError>() {
+            Some(CompilationError::new(format!("{original} (at {locations})")).into())
+        } else {
+            Some(diagnostic.context(format!("{original} (at {locations})")))
+        }
     }
 }
 
@@ -363,18 +482,15 @@ fn cleanup_module_llvm(module: &Module, target: &TargetMachine) -> Result<()> {
 /// Require at least one logical result and a unique user tag for each result.
 fn validate_unique_result_tags(hugr: &impl HugrView<Node = Node>) -> Result<()> {
     let mut tags = HashSet::new();
-    for node in hugr.nodes() {
-        let Some(extension_op) = hugr.get_optype(node).as_extension_op() else {
-            continue;
-        };
-        let Ok(result_op) = ResultOp::from_extension_op(extension_op) else {
-            continue;
-        };
-        if !tags.insert(result_op.tag.clone()) {
-            return Err(compilation_error::CompilationError::new(format!(
-                "Duplicate result tag {:?}; every output tag must be unique",
-                result_op.tag
+    for (_, tag) in hugr_output_tags(hugr) {
+        if !tags.insert(tag.clone()) {
+            let locations = hugr_output_tags(hugr)
+                .filter(|(_, other)| *other == tag)
+                .filter_map(|(node, _)| SourceLocationId::from_node(hugr, node));
+            return Err(CompilationError::new(format!(
+                "Duplicate result tag {tag:?}; every output tag must be unique",
             ))
+            .at(locations)
             .into());
         }
     }
@@ -435,6 +551,14 @@ pub fn find_hugr_entry_point(hugr: &impl HugrView<Node = Node>) -> Result<Node> 
 }
 
 pub fn replace_int_opque_pointer(module: &Module, funcname: &str) -> Result<u64> {
+    replace_pointer_calls(module, funcname, |_| {})
+}
+
+fn replace_pointer_calls<'c>(
+    module: &Module<'c>,
+    funcname: &str,
+    mut before_replace: impl FnMut(InstructionValue<'c>),
+) -> Result<u64> {
     let mut pointer_counter: u64 = 0;
 
     for function in module.get_functions() {
@@ -449,6 +573,7 @@ pub fn replace_int_opque_pointer(module: &Module, funcname: &str) -> Result<u64>
                 let global = func.as_global_value();
 
                 if global.get_name().to_bytes() == funcname.as_bytes() {
+                    before_replace(ins);
                     let ptr = PointerValue::try_from(ins).unwrap();
 
                     // TODO: it would be more accurate to use Context::ptr_sized_int_type

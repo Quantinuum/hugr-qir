@@ -1,0 +1,1 @@
+Compilation failed: Program may panic: is_to_u called on negative value (at guppy_examples/guppy-features/unsupported/panic-conditional-nat.py:13). Runtime panics are unsupported on H2.

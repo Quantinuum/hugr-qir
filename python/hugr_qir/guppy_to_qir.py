@@ -1,9 +1,23 @@
 from collections.abc import Callable
 
 from guppylang.defs import GuppyFunctionDefinition
+from hugr.package import Package
 
 from ._hugr_qir import max_loop_unroll_default
-from .hugr_to_qir import to_qir_bytes, to_qir_str
+from .hugr_to_qir import hugr_to_qir
+from .output import OutputFormat
+
+
+def _compile_entrypoint(entrypoint: Callable, *, debug_mode: bool) -> Package:
+    if not hasattr(entrypoint, "compile"):
+        message = "Provided value for entrypoint is not a Guppy entrypoint"
+        raise ValueError(message)
+
+    assert isinstance(entrypoint, GuppyFunctionDefinition)  # noqa: S101
+    if not debug_mode:
+        return entrypoint.compile()
+
+    return entrypoint.with_minimal_opt().compile(debug_mode=True)
 
 
 def guppy_to_qir_bytes(
@@ -11,6 +25,7 @@ def guppy_to_qir_bytes(
     *,
     validate_qir: bool = True,
     max_loop_unroll: int = max_loop_unroll_default(),
+    debug_mode: bool = False,
 ) -> bytes:
     """
     Converts guppy entrypoint to qir bytes
@@ -20,19 +35,20 @@ def guppy_to_qir_bytes(
     :param validate_qir: Whether to validate the created QIR
     :type validate_qir: bool
     :param max_loop_unroll: Maximum statically-known loop trip count to fully unroll
+    :param debug_mode: Use minimal Guppy optimization and report source locations
+        for compilation errors when available
     :return: QIR corresponding to the HUGR input as bytes
     :rtype: bytes
     """
-    if not hasattr(entrypoint, "compile"):
-        message = "Provided value for entrypoint is not a Guppy entrypoint"
-        raise ValueError(message)
-
-    assert isinstance(entrypoint, GuppyFunctionDefinition)  # noqa: S101
-    return to_qir_bytes(
-        entrypoint.compile(),
+    qir = hugr_to_qir(
+        _compile_entrypoint(entrypoint, debug_mode=debug_mode),
+        output_format=OutputFormat.BITCODE,
         validate_qir=validate_qir,
         max_loop_unroll=max_loop_unroll,
+        guppy_source_scopes_preserved=debug_mode,
     )
+    assert isinstance(qir, bytes)  # noqa: S101
+    return qir
 
 
 def guppy_to_qir_str(
@@ -40,6 +56,7 @@ def guppy_to_qir_str(
     *,
     validate_qir: bool = True,
     max_loop_unroll: int = max_loop_unroll_default(),
+    debug_mode: bool = False,
 ) -> str:
     """
     Converts guppy entrypoint to qir str
@@ -49,18 +66,18 @@ def guppy_to_qir_str(
     :param validate_qir: Whether to validate the created QIR
     :type validate_qir: bool
     :param max_loop_unroll: Maximum statically-known loop trip count to fully unroll
+    :param debug_mode: Use minimal Guppy optimization and report source locations
+        for compilation errors when available
     :return: QIR corresponding to the HUGR input as a str
     :rtype: str
     """
 
-    if not hasattr(entrypoint, "compile"):
-        message = "Provided value for entrypoint is not a Guppy entrypoint"
-        raise ValueError(message)
-
-    assert isinstance(entrypoint, GuppyFunctionDefinition)  # noqa: S101
-
-    return to_qir_str(
-        entrypoint.compile(),
+    qir = hugr_to_qir(
+        _compile_entrypoint(entrypoint, debug_mode=debug_mode),
+        output_format=OutputFormat.LLVM_IR,
         validate_qir=validate_qir,
         max_loop_unroll=max_loop_unroll,
+        guppy_source_scopes_preserved=debug_mode,
     )
+    assert isinstance(qir, str)  # noqa: S101
+    return qir

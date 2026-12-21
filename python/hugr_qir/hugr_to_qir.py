@@ -22,6 +22,7 @@ def hugr_to_qir(  # noqa: PLR0913
     max_loop_unroll: int = max_loop_unroll_default(),
     output_format: OutputFormat = OutputFormat.BASE64,
     wasm_file: Path | None = None,
+    guppy_source_scopes_preserved: bool = False,
 ) -> str | bytes:
     """A function for converting hugr to qir (llvm bitcode)
 
@@ -38,6 +39,9 @@ def hugr_to_qir(  # noqa: PLR0913
     :param output_format: Output format, see OutputFormat enum
      for available options
     :param wasm_file: Optional path to WASM binary file
+    :param guppy_source_scopes_preserved: Set for HUGR compiled with
+     ``with_minimal_opt().compile(debug_mode=True)`` to report source locations
+     across source files. Single-file debug locations are used automatically.
     :returns: QIR corresponding to the HUGR input in format given
      by `output_format`
     """
@@ -65,6 +69,7 @@ def hugr_to_qir(  # noqa: PLR0913
             tmp_infile_path,
             tmp_outfile_path,
             wasm_file,
+            guppy_source_scopes_preserved=guppy_source_scopes_preserved,
         )
 
         read_mode = "rb" if output_format == OutputFormat.BITCODE else "r"

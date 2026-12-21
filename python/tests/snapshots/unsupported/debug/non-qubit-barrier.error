@@ -1,0 +1,1 @@
+Compilation failed: H2 barriers cannot contain non-qubit types (at guppy_examples/guppy-features/unsupported/non-qubit-barrier.py:16)

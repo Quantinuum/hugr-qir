@@ -5,9 +5,10 @@ use std::collections::HashMap;
 use anyhow::Result;
 
 use crate::compilation_error::CompilationError;
+use crate::guppy_source_locations::SourceLocationId;
 use crate::inkwell::{
     basic_block::BasicBlock,
-    values::{FunctionValue, InstructionOpcode},
+    values::{BasicValue, FunctionValue, InstructionOpcode, Operand},
 };
 use crate::lower_ssa_vars::direct_successors;
 
@@ -45,9 +46,12 @@ impl<'ctx> CycleFreeControlFlowGraph<'ctx> {
         let (reachable, order) = if blocks.is_empty() {
             (vec![false], Vec::new())
         } else {
-            reachable_topological_order(&successors).ok_or_else(|| CompilationError::new(format!(
-                "Loop cannot be unrolled: its iteration count is not known at compile time or exceeds the limit of {max_loop_unroll}."
-            )))?
+            reachable_topological_order(&successors).map_err(|cycle| {
+                let cycle_blocks = cycle.into_iter().map(|index| blocks[index]).collect::<Vec<_>>();
+                CompilationError::new(format!(
+                    "Loop cannot be unrolled: its iteration count is not known at compile time or exceeds the limit of {max_loop_unroll}."
+                )).at(loop_location(&cycle_blocks))
+            })?
         };
         Ok(Self {
             blocks,
@@ -70,12 +74,37 @@ impl<'ctx> CycleFreeControlFlowGraph<'ctx> {
     }
 }
 
-fn reachable_topological_order(successors: &[Vec<usize>]) -> Option<(Vec<bool>, Vec<usize>)> {
+fn loop_location(blocks: &[BasicBlock<'_>]) -> Option<SourceLocationId> {
+    let condition_location = blocks.iter().find_map(|block| {
+        let terminator = block.get_terminator()?;
+        if terminator.get_opcode() != InstructionOpcode::Br || terminator.get_num_operands() != 3 {
+            return None;
+        }
+        SourceLocationId::from_instruction(terminator).or_else(|| {
+            let Operand::Value(condition) = terminator.get_operand(0)? else {
+                return None;
+            };
+            let instruction = condition.as_instruction_value()?;
+            blocks.contains(&instruction.get_parent()?).then_some(())?;
+            SourceLocationId::from_instruction(instruction)
+        })
+    });
+    condition_location.or_else(|| {
+        blocks
+            .iter()
+            .flat_map(|block| block.get_instructions())
+            .find_map(SourceLocationId::from_instruction)
+    })
+}
+
+fn reachable_topological_order(
+    successors: &[Vec<usize>],
+) -> Result<(Vec<bool>, Vec<usize>), Vec<usize>> {
     let mut reachable = vec![false; successors.len()];
     let mut active = vec![false; successors.len()];
     let mut order = Vec::new();
     if successors.is_empty() {
-        return Some((reachable, order));
+        return Ok((reachable, order));
     }
     reachable[0] = true;
     active[0] = true;
@@ -89,7 +118,11 @@ fn reachable_topological_order(successors: &[Vec<usize>]) -> Option<(Vec<bool>, 
         };
         *next += 1;
         if active[successor] {
-            return None;
+            return Err(pending
+                .iter()
+                .skip_while(|(block, _)| *block != successor)
+                .map(|(block, _)| *block)
+                .collect());
         }
         if !reachable[successor] {
             reachable[successor] = true;
@@ -98,7 +131,7 @@ fn reachable_topological_order(successors: &[Vec<usize>]) -> Option<(Vec<bool>, 
         }
     }
     order.reverse();
-    Some((reachable, order))
+    Ok((reachable, order))
 }
 
 fn required_blocks(successors: &[Vec<usize>], order: &[usize], exit: usize) -> Vec<bool> {
@@ -185,7 +218,7 @@ mod tests {
         assert!(required[0] && required[BLOCKS]);
         assert!(required[1..BLOCKS].iter().all(|&required| !required));
         successors[BLOCKS - 1].push(BLOCKS / 2);
-        assert!(reachable_topological_order(&successors).is_none());
+        assert!(reachable_topological_order(&successors).is_err());
     }
 
     #[test]

@@ -1,1 +1,2 @@
 Compilation failed: Program may panic: Array already contains an element at this index; Array element is already borrowed; Option.unwrap: value is `Nothing`; Option.unwrap: value is `Some`; Stack.discard_empty: stack is not empty; Stack.pop: stack is empty. Runtime panics are unsupported on H2.
+Hint: Recompile from Guppy with `debug_mode=True` using `guppy_to_qir_str` or `guppy_to_qir_bytes` to get source locations.

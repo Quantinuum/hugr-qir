@@ -1,0 +1,1 @@
+Compilation failed: Duplicate result tag "duplicated"; every output tag must be unique (at guppy_examples/guppy-features/unsupported/tag-duplicates.py:8, guppy_examples/guppy-features/unsupported/tag-duplicates.py:9, guppy_examples/guppy-features/unsupported/tag-duplicates.py:10, guppy_examples/guppy-features/unsupported/tag-duplicates.py:11)

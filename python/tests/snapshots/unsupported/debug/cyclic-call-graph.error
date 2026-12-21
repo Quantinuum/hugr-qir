@@ -1,0 +1,1 @@
+Compilation failed: Loop cannot be unrolled: its iteration count is not known at compile time or exceeds the limit of 800. (at guppy_examples/guppy-features/unsupported/cyclic-call-graph.py:18)

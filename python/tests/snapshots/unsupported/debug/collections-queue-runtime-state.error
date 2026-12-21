@@ -1,0 +1,1 @@
+Compilation failed: Program may panic: Option.unwrap: value is `Some` (at guppylang/std/collections/queue.py:124). Runtime panics are unsupported on H2.

@@ -153,6 +153,8 @@ def hugr_qir_impl(  # noqa: PLR0913, PLR0917
     hugr_file: Path,
     outfile: Path | None,
     wasm_file: Path | None,
+    *,
+    guppy_source_scopes_preserved: bool = False,
 ) -> None:
     options = ["-q"]
     options.extend(["-t", target])
@@ -164,6 +166,8 @@ def hugr_qir_impl(  # noqa: PLR0913, PLR0917
         options.extend(["--wasm-file", str(wasm_file)])
     if validate_hugr:
         options.append("--validate")
+    if guppy_source_scopes_preserved:
+        options.append("--guppy-source-scopes-preserved")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp_dir:
         tmp_outfile_name = f"{tmp_dir}/tmp.ll"  # noqa: S108
         tmp_outfile_path = Path(tmp_outfile_name)

@@ -7,12 +7,19 @@ use anyhow::Result;
 use crate::compilation_error::CompilationError;
 
 use crate::inkwell::module::Module;
-use crate::inkwell::values::{BasicValueEnum, CallSiteValue, Operand};
+use crate::inkwell::values::{BasicValueEnum, CallSiteValue, InstructionValue, Operand};
 
 /// Reject abort calls, reporting whether all control-flow paths lead to a panic.
 /// Messages are recovered from the HUGR runtime's preceding printf call. When
 /// optimization removed the message, report that explicitly rather than guessing.
 pub fn validate_no_panic(module: &Module) -> Result<()> {
+    validate_no_panic_with_source(module, |_| None)
+}
+
+pub(crate) fn validate_no_panic_with_source<'c>(
+    module: &Module<'c>,
+    source_location: impl Fn(InstructionValue<'c>) -> Option<String>,
+) -> Result<()> {
     let strings = module
         .get_globals()
         .filter_map(|global| {
@@ -59,10 +66,13 @@ pub fn validate_no_panic(module: &Module) -> Result<()> {
                         };
                     }
                     b"abort" => {
-                        panics.insert(
-                            block,
-                            message.unwrap_or_else(|| "panic message unavailable".to_owned()),
-                        );
+                        let message =
+                            message.unwrap_or_else(|| "panic message unavailable".to_owned());
+                        let message = match source_location(inst) {
+                            Some(location) => format!("{message} (at {location})"),
+                            None => message,
+                        };
+                        panics.insert(block, message);
                         break;
                     }
                     _ => {}
@@ -119,9 +129,11 @@ pub fn validate_no_panic(module: &Module) -> Result<()> {
         messages.dedup();
         let message = messages.join("; ");
         if must_panic.contains(&entry) {
-            return Err(CompilationError::new(format!("Program always panics: {message}")).into());
+            return Err(
+                CompilationError::panic(format!("Program always panics: {message}")).into(),
+            );
         }
-        return Err(CompilationError::new(format!(
+        return Err(CompilationError::panic(format!(
             "Program may panic: {message}. Runtime panics are unsupported on H2."
         ))
         .into());

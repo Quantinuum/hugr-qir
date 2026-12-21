@@ -1,6 +1,7 @@
 //! LLVM rewrites for integer division operations not accepted by the downstream compiler.
 
 use crate::compilation_error::CompilationError;
+use crate::guppy_source_locations::SourceLocationId;
 use anyhow::{Result, anyhow};
 
 use crate::inkwell::IntPredicate;
@@ -13,7 +14,9 @@ use crate::inkwell::values::{BasicValueEnum, InstructionOpcode, InstructionValue
 pub fn validate_no_zero_divisors(module: &Module) -> Result<()> {
     for division in integer_divisions(module) {
         if int_operand(division, 1)?.get_zero_extended_constant() == Some(0) {
-            return Err(CompilationError::new("Detected division by zero.").into());
+            return Err(CompilationError::new("Detected division by zero.")
+                .at(SourceLocationId::from_instruction(division))
+                .into());
         }
     }
     Ok(())
@@ -46,7 +49,7 @@ pub fn validate_integer_division(module: &Module) -> Result<()> {
         {
             return Err(CompilationError::new(
                 "A division or modulo operation required a divisor whose value could not be determined at compile time, this is unsupported."
-            ).into());
+            ).at(SourceLocationId::from_instruction(division)).into());
         }
     }
     Ok(())

@@ -1,0 +1,1 @@
+Compilation failed: Program requires more than 56 qubits (57) and therefore cannot be run on H2 (at guppy_examples/guppy-features/unsupported/more-than-56-qubits-on-quantinuum-hardware.py:13)

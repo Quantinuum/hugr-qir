@@ -1,1 +1,2 @@
 Compilation failed: Program may panic: Criteria not met. Runtime panics are unsupported on H2.
+Hint: Recompile from Guppy with `debug_mode=True` using `guppy_to_qir_str` or `guppy_to_qir_bytes` to get source locations.
