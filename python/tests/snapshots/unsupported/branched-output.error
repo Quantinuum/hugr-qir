@@ -1,1 +1,11 @@
-Compilation failed: Detected conditional output tags "false" / "true". Each tag must be output exactly once on every run. Move the output outside conditional branches and loops.
+HUGR-QIR compilation failed: Some outputs depend on a branch.
+
+  Output tag "false" is recorded only on some paths.
+  Output tag "true" is recorded only on some paths.
+
+  Record each tag exactly once on every run. Choose the value in the branch and
+  call output after it.
+
+  For source locations, regenerate the HUGR from Guppy with
+  `entrypoint.with_minimal_opt().compile(debug_mode=True)`, or pass
+  `debug_mode=True` to `guppy_to_qir_str` or `guppy_to_qir_bytes`.

@@ -84,8 +84,9 @@ impl PreludeCodegen for QirPreludeCodegen {
                 )?);
             } else {
                 return Err(crate::compilation_error::CompilationError::new(
-                    "H2 barriers cannot contain non-qubit types",
+                    "H2 barriers accept only qubits.",
                 )
+                .label(None, format!("This barrier has an argument of type {ty}."))
                 .into());
             }
         }
@@ -443,10 +444,7 @@ mod test {
         .unwrap();
 
         let err = format!("{err:#}");
-        assert!(
-            err.contains("H2 barriers cannot contain non-qubit types"),
-            "{err}"
-        );
+        assert!(err.contains("H2 barriers accept only qubits."), "{err}");
     }
 
     #[rstest]
@@ -462,10 +460,7 @@ mod test {
         .unwrap();
         let err = format!("{err:#}");
 
-        assert!(
-            err.contains("H2 barriers cannot contain non-qubit types"),
-            "{err}"
-        );
+        assert!(err.contains("H2 barriers accept only qubits."), "{err}");
     }
 
     #[rstest]

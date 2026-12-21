@@ -17,7 +17,10 @@ def _compile_entrypoint(entrypoint: Callable, *, debug_mode: bool) -> Package:
     if not debug_mode:
         return entrypoint.compile()
 
-    return entrypoint.with_minimal_opt().compile(debug_mode=True)
+    package = entrypoint.with_minimal_opt().compile(debug_mode=True)
+    for module in package.modules:
+        module[module.module_root].metadata["hugr-qir.guppy_minimal_opt"] = True
+    return package
 
 
 def guppy_to_qir_bytes(
@@ -36,7 +39,7 @@ def guppy_to_qir_bytes(
     :type validate_qir: bool
     :param max_loop_unroll: Maximum statically-known loop trip count to fully unroll
     :param debug_mode: Use minimal Guppy optimization and report source locations
-        for compilation errors when available
+        and available excerpts from user code for compilation errors
     :return: QIR corresponding to the HUGR input as bytes
     :rtype: bytes
     """
@@ -45,7 +48,6 @@ def guppy_to_qir_bytes(
         output_format=OutputFormat.BITCODE,
         validate_qir=validate_qir,
         max_loop_unroll=max_loop_unroll,
-        guppy_source_scopes_preserved=debug_mode,
     )
     assert isinstance(qir, bytes)  # noqa: S101
     return qir
@@ -67,7 +69,7 @@ def guppy_to_qir_str(
     :type validate_qir: bool
     :param max_loop_unroll: Maximum statically-known loop trip count to fully unroll
     :param debug_mode: Use minimal Guppy optimization and report source locations
-        for compilation errors when available
+        and available excerpts from user code for compilation errors
     :return: QIR corresponding to the HUGR input as a str
     :rtype: str
     """
@@ -77,7 +79,6 @@ def guppy_to_qir_str(
         output_format=OutputFormat.LLVM_IR,
         validate_qir=validate_qir,
         max_loop_unroll=max_loop_unroll,
-        guppy_source_scopes_preserved=debug_mode,
     )
     assert isinstance(qir, str)  # noqa: S101
     return qir

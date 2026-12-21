@@ -1,1 +1,9 @@
-Compilation failed: Program may panic: Index out of bounds (at guppy_examples/guppy-features/unsupported/array-runtime-index.py:20). Runtime panics are unsupported on H2.
+HUGR-QIR compilation failed: The program may panic at runtime
+
+  --> guppy_examples/guppy-features/unsupported/array-runtime-index.py:20:7
+   |
+19 |     qbs = array(qubit() for _ in range(4))
+20 |     x(qbs[index])
+   |       ^ Can panic with message: "Index out of bounds"
+
+  H2 does not support runtime panics.

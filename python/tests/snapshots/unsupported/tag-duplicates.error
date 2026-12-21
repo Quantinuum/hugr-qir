@@ -1,1 +1,9 @@
-Compilation failed: Duplicate result tag "duplicated"; every output tag must be unique
+HUGR-QIR compilation failed: Output tags must be unique.
+
+  Uses the duplicate output tag "duplicated".
+
+  Give each output a different tag.
+
+  For source locations, regenerate the HUGR from Guppy with
+  `entrypoint.with_minimal_opt().compile(debug_mode=True)`, or pass
+  `debug_mode=True` to `guppy_to_qir_str` or `guppy_to_qir_bytes`.

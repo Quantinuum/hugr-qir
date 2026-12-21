@@ -129,7 +129,8 @@ def test_random_int_fits_a_signed_32_bit_bound() -> None:
 
 def test_random_int_to_nat_keeps_panic() -> None:
     with pytest.raises(
-        Exception, match="Program may panic: is_to_u called on negative value"
+        Exception,
+        match='Code can panic with message: "is_to_u called on negative value"',
     ):
         guppy_to_qir_str(unguarded_random_to_nat, validate_qir=False)
 
@@ -148,7 +149,7 @@ def test_potentially_negative_conversion_keeps_panic() -> None:
     for validate in [False, True]:
         with pytest.raises(
             Exception,
-            match=("Program may panic: is_to_u called on negative value"),
+            match='Code can panic with message: "is_to_u called on negative value"',
         ):
             guppy_to_qir_str(potentially_negative_conversion, validate_qir=validate)
 

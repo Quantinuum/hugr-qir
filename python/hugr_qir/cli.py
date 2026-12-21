@@ -9,6 +9,7 @@ from quantinuum_qircheck import qircheck
 from quantinuum_qircheck.qircheck import ValidationError
 
 from hugr_qir._hugr_qir import (
+    COMPILATION_FAILURE_HEADING,
     CompilationError,
     cli,
     compile_target_choices,
@@ -125,7 +126,7 @@ def hugr_qir(  # noqa: PLR0913, PLR0917
 
 def _unexpected_failure(details: str) -> str:
     return (
-        f"Compilation failed unexpectedly: {details}\n"
+        f"{COMPILATION_FAILURE_HEADING} unexpectedly: {details}\n"
         "This may be a compiler bug. Please report it with a reproducing example."
     )
 
@@ -134,7 +135,7 @@ def _run_compiler(*args: str) -> None:
     try:
         cli(*args)
     except CompilationError as e:
-        message = f"Compilation failed: {e}"
+        message = f"{COMPILATION_FAILURE_HEADING}: {e}"
         raise ValueError(message) from e
     except (KeyboardInterrupt, SystemExit, GeneratorExit):
         raise
@@ -153,8 +154,6 @@ def hugr_qir_impl(  # noqa: PLR0913, PLR0917
     hugr_file: Path,
     outfile: Path | None,
     wasm_file: Path | None,
-    *,
-    guppy_source_scopes_preserved: bool = False,
 ) -> None:
     options = ["-q"]
     options.extend(["-t", target])
@@ -166,8 +165,6 @@ def hugr_qir_impl(  # noqa: PLR0913, PLR0917
         options.extend(["--wasm-file", str(wasm_file)])
     if validate_hugr:
         options.append("--validate")
-    if guppy_source_scopes_preserved:
-        options.append("--guppy-source-scopes-preserved")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp_dir:
         tmp_outfile_name = f"{tmp_dir}/tmp.ll"  # noqa: S108
         tmp_outfile_path = Path(tmp_outfile_name)
@@ -186,7 +183,8 @@ def hugr_qir_impl(  # noqa: PLR0913, PLR0917
                 e.error_message if isinstance(e, ValidationError) else str(e)
             )
             msg = (
-                f"Compilation failed: Generated QIR failed validation: {error_message}"
+                f"{COMPILATION_FAILURE_HEADING}: Generated QIR failed validation.\n"
+                f"\n  {error_message}"
             )
             raise ValueError(msg) from e
 

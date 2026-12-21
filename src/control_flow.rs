@@ -48,9 +48,13 @@ impl<'ctx> CycleFreeControlFlowGraph<'ctx> {
         } else {
             reachable_topological_order(&successors).map_err(|cycle| {
                 let cycle_blocks = cycle.into_iter().map(|index| blocks[index]).collect::<Vec<_>>();
-                CompilationError::new(format!(
-                    "Loop cannot be unrolled: its iteration count is not known at compile time or exceeds the limit of {max_loop_unroll}."
-                )).at(loop_location(&cycle_blocks))
+                CompilationError::new("The compiler could not unroll a loop or recursion cycle.")
+                    .with_labels(loop_location(&cycle_blocks).map(|location| {
+                        (Some(location), "This code is part of the cycle.".to_owned())
+                    }))
+                    .note(format!(
+                        "The iteration count is unknown at compile time or exceeds the limit of {max_loop_unroll}."
+                    ))
             })?
         };
         Ok(Self {

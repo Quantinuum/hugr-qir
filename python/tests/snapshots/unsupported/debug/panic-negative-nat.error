@@ -1,1 +1,8 @@
-Compilation failed: Program always panics: is_to_u called on negative value (at guppy_examples/guppy-features/unsupported/panic-negative-nat.py:14)
+HUGR-QIR compilation failed: The program will panic at runtime
+
+  --> guppy_examples/guppy-features/unsupported/panic-negative-nat.py:14:25
+   |
+13 |     # H2 shot indices are in [0, 2**32), so this cannot overflow and is negative.
+14 |     output("value", nat(-get_current_shot() - 1))
+   |                         ^ Panics with error: "is_to_u called on negative
+   |                           value"

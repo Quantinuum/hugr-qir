@@ -1,1 +1,7 @@
-Compilation failed: Program always panics: Array index out of bounds (at guppy_examples/guppy-features/unsupported/panic-array-out-of-bounds.py:12)
+HUGR-QIR compilation failed: The program will panic at runtime
+
+  --> guppy_examples/guppy-features/unsupported/panic-array-out-of-bounds.py:12:21
+   |
+11 |     values = array(10, 20, 30)
+12 |     output("value", values[3])
+   |                     ^ Panics with error: "Array index out of bounds"

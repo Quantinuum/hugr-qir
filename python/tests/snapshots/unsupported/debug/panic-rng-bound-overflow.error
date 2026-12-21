@@ -1,1 +1,7 @@
-Compilation failed: Program always panics: bound must be a 32-bit integer (at guppy_examples/guppy-features/unsupported/panic-rng-bound-overflow.py:16)
+HUGR-QIR compilation failed: The program will panic at runtime
+
+  --> guppy_examples/guppy-features/unsupported/panic-rng-bound-overflow.py:16:13
+   |
+15 |     rng = RNG(4)
+16 |     value = rng.random_int_bounded(2**31)
+   |             ^ Panics with error: "bound must be a 32-bit integer"

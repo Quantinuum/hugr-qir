@@ -24,7 +24,7 @@ def test_wrapper_classifies_by_type(
         raise cause
 
     monkeypatch.setattr(cli_module, "cli", fail)
-    with pytest.raises(ValueError, match="Compilation failed") as error:
+    with pytest.raises(ValueError, match="HUGR-QIR compilation failed") as error:
         hugr_qir_impl(
             validate_qir=False,
             validate_hugr=False,
@@ -38,10 +38,10 @@ def test_wrapper_classifies_by_type(
         )
     assert error.value.__cause__ is cause
     if expected:
-        assert str(error.value) == f"Compilation failed: {detail}"
+        assert str(error.value) == f"HUGR-QIR compilation failed: {detail}"
     else:
         assert str(error.value) == (
-            f"Compilation failed unexpectedly: {detail}\n"
+            f"HUGR-QIR compilation failed unexpectedly: {detail}\n"
             "This may be a compiler bug. Please report it with a reproducing example."
         )
 
@@ -59,7 +59,8 @@ def test_cli_displays_error_without_traceback(
     result = CliRunner().invoke(hugr_qir, [str(source)])
     assert result.exit_code == 1
     assert (
-        result.output == "Error: Compilation failed: Program always panics: example\n"
+        result.output
+        == "Error: HUGR-QIR compilation failed: Program always panics: example\n"
     )
 
 

@@ -38,12 +38,6 @@ pub struct Cli {
     #[arg(short, long, action = clap::ArgAction::Count, help = "Turn debugging information on")]
     pub debug: u8,
 
-    #[arg(
-        long,
-        help = "Use source locations from Guppy HUGR compiled with minimal Guppy optimization and debug mode"
-    )]
-    pub guppy_source_scopes_preserved: bool,
-
     #[clap(value_parser, short = 'f', long)]
     pub output_format: Option<OutputFormat>,
 
@@ -165,7 +159,6 @@ impl Cli {
         let default_args = CompileArgs::default();
         CompileArgs {
             debug: self.debug,
-            guppy_source_scopes_preserved: self.guppy_source_scopes_preserved,
             verbosity: self.verbose.log_level(),
             validate: self.validate,
             qsystem_pass: self.qsystem_pass,

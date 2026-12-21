@@ -1,4 +1,3 @@
-import re
 from functools import partial
 from importlib.resources import files
 from pathlib import Path
@@ -19,30 +18,12 @@ UNSUPPORTED_SNAPSHOT_DIR = Path(__file__).parent / "snapshots" / "unsupported"
 
 
 def _normalize_debug_locations(message: str) -> str:
-    # Guppy can report its own library sources as well as examples in this checkout.
-    # Replace the installation paths first, as the venv can live in the checkout.
-    for package in ("guppylang", "guppylang_internals"):
-        directory = Path(str(files(package)))
-        message = message.replace(f"{directory.resolve().as_posix()}/", f"{package}/")
-        message = message.replace(f"{directory.as_posix()}/", f"{package}/")
+    # Normalize Guppy's installation path before the checkout path.
+    directory = Path(str(files("guppylang")))
+    message = message.replace(f"{directory.resolve().as_posix()}/", "guppylang/")
+    message = message.replace(f"{directory.as_posix()}/", "guppylang/")
     repository = GUPPY_EXAMPLES_DIR.resolve().parent
-    message = message.replace(f"{repository.as_posix()}/", "")
-
-    # The compiler sorts full paths, whose order can change with the install layout.
-    def sort_locations(match: re.Match[str]) -> str:
-        locations = match[1].split(", ")
-        return "(at " + ", ".join(sorted(locations, key=_location_key)) + ")"
-
-    return re.sub(
-        r"\(at ((?:guppy_examples|guppylang(?:_internals)?)/[^\n)]+:\d+)\)",
-        sort_locations,
-        message,
-    )
-
-
-def _location_key(location: str) -> tuple[str, int]:
-    path, _, line = location.rpartition(":")
-    return path, int(line)
+    return message.replace(f"{repository.as_posix()}/", "")
 
 
 def assert_unsupported_example(
@@ -57,7 +38,7 @@ def assert_unsupported_example(
         compile_qir = partial(to_qir_str, guppy_to_hugr_binary(guppy_file))
 
     with pytest.raises(
-        ValueError, match=r"^Compilation failed(?: unexpectedly)?:"
+        ValueError, match=r"^HUGR-QIR compilation failed(?: unexpectedly)?:"
     ) as error:
         compile_qir()
 

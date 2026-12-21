@@ -1,1 +1,3 @@
-Compilation failed: Program has no outputs. Add an output call to record a result.
+HUGR-QIR compilation failed: The program has no outputs.
+
+  Call output to record a result.

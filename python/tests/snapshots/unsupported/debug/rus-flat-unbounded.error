@@ -1,1 +1,9 @@
-Compilation failed: Loop cannot be unrolled: its iteration count is not known at compile time or exceeds the limit of 800. (at guppy_examples/repeat-until-success/unsupported/rus-flat-unbounded.py:23)
+HUGR-QIR compilation failed: The compiler could not unroll a loop or recursion cycle.
+
+  --> guppy_examples/repeat-until-success/unsupported/rus-flat-unbounded.py:23:17
+   |
+22 |         toffoli(a, b, q)
+23 |         if not (measure(h(a)).read() | measure(h(b)).read()):
+   |                 ^ This code is part of the cycle.
+
+  The iteration count is unknown at compile time or exceeds the limit of 800.

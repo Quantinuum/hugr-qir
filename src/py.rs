@@ -2,6 +2,7 @@ use std::{ffi::OsString, iter};
 
 use crate::CompileArgs;
 use crate::cli::{Cli, CliOptimizationLevel};
+use crate::compilation_error::COMPILATION_FAILURE_HEADING;
 use crate::target::CompileTarget;
 use clap::{Parser, ValueEnum};
 use hugr::llvm::inkwell;
@@ -86,6 +87,7 @@ pub fn compile_target_default() -> String {
 
 #[pymodule]
 pub fn _hugr_qir(m: &Bound<PyModule>) -> PyResult<()> {
+    m.add("COMPILATION_FAILURE_HEADING", COMPILATION_FAILURE_HEADING)?;
     m.add("CompilationError", m.py().get_type::<CompilationError>())?;
     m.add_function(wrap_pyfunction!(cli, m)?)?;
     m.add_function(wrap_pyfunction!(opt_level_choices, m)?)?;

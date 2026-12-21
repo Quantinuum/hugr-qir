@@ -958,6 +958,7 @@ dependencies = [
  "tket",
  "tket-qsystem",
  "typetag",
+ "unicode-width",
  "wasmparser",
 ]
 

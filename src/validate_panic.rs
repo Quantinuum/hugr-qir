@@ -4,7 +4,8 @@ use std::collections::{HashMap, HashSet};
 
 use anyhow::Result;
 
-use crate::compilation_error::CompilationError;
+use crate::compilation_error::{CompilationError, PANIC_MESSAGE_PREFIX};
+use crate::guppy_source_locations::SourceLocationId;
 
 use crate::inkwell::module::Module;
 use crate::inkwell::values::{BasicValueEnum, CallSiteValue, InstructionValue, Operand};
@@ -18,7 +19,7 @@ pub fn validate_no_panic(module: &Module) -> Result<()> {
 
 pub(crate) fn validate_no_panic_with_source<'c>(
     module: &Module<'c>,
-    source_location: impl Fn(InstructionValue<'c>) -> Option<String>,
+    source_location: impl Fn(InstructionValue<'c>) -> Option<SourceLocationId>,
 ) -> Result<()> {
     let strings = module
         .get_globals()
@@ -66,13 +67,11 @@ pub(crate) fn validate_no_panic_with_source<'c>(
                         };
                     }
                     b"abort" => {
-                        let message =
-                            message.unwrap_or_else(|| "panic message unavailable".to_owned());
-                        let message = match source_location(inst) {
-                            Some(location) => format!("{message} (at {location})"),
-                            None => message,
-                        };
-                        panics.insert(block, message);
+                        let label = message.map_or_else(
+                            || "The panic message is unavailable.".to_owned(),
+                            |message| format!("{PANIC_MESSAGE_PREFIX}{message:?}"),
+                        );
+                        panics.insert(block, (source_location(inst), label));
                         break;
                     }
                     _ => {}
@@ -124,19 +123,13 @@ pub(crate) fn validate_no_panic_with_source<'c>(
                 }
             }
         }
-        let mut messages = panics.into_values().collect::<Vec<_>>();
-        messages.sort();
-        messages.dedup();
-        let message = messages.join("; ");
-        if must_panic.contains(&entry) {
-            return Err(
-                CompilationError::panic(format!("Program always panics: {message}")).into(),
-            );
-        }
-        return Err(CompilationError::panic(format!(
-            "Program may panic: {message}. Runtime panics are unsupported on H2."
-        ))
-        .into());
+        // Distinct reachable aborts can make the program always panic without
+        // any individual abort being inevitable.
+        return Err(
+            CompilationError::panic(must_panic.contains(&entry), panics.len() == 1)
+                .with_labels(panics.into_values())
+                .into(),
+        );
     }
     Ok(())
 }
@@ -185,9 +178,19 @@ mod tests {
                 unreachable",
         )
         .unwrap_err();
+        assert!(
+            !error
+                .downcast_ref::<CompilationError>()
+                .unwrap()
+                .panic_site_is_inevitable
+        );
         assert_eq!(
             error.to_string(),
-            "Program always panics: bad indexing; bad integer"
+            concat!(
+                "The program will panic at runtime\n\n",
+                "  Code can panic with message: \"bad indexing\"\n",
+                "  Code can panic with message: \"bad integer\""
+            )
         );
     }
 
@@ -204,7 +207,7 @@ mod tests {
         let error = validate("entry: call void @abort()\nunreachable").unwrap_err();
         assert_eq!(
             error.to_string(),
-            "Program always panics: panic message unavailable"
+            "The program will panic at runtime\n\n  The panic message is unavailable."
         );
     }
 
@@ -219,7 +222,16 @@ mod tests {
                 unreachable",
         )
         .unwrap_err();
-        assert_eq!(error.to_string(), "Program always panics: bad integer");
+        assert!(
+            error
+                .downcast_ref::<CompilationError>()
+                .unwrap()
+                .panic_site_is_inevitable
+        );
+        assert_eq!(
+            error.to_string(),
+            "The program will panic at runtime\n\n  Code can panic with message: \"bad integer\""
+        );
     }
 
     #[test]
@@ -235,7 +247,7 @@ mod tests {
         let error = validate(&body).unwrap_err();
         assert_eq!(
             error.to_string(),
-            "Program always panics: panic message unavailable"
+            "The program will panic at runtime\n\n  The panic message is unavailable."
         );
     }
 
@@ -251,9 +263,19 @@ mod tests {
                 unreachable",
         )
         .unwrap_err();
+        assert!(
+            !error
+                .downcast_ref::<CompilationError>()
+                .unwrap()
+                .panic_site_is_inevitable
+        );
         assert_eq!(
             error.to_string(),
-            "Program may panic: bad integer. Runtime panics are unsupported on H2."
+            concat!(
+                "The program may panic at runtime\n\n",
+                "  Code can panic with message: \"bad integer\"\n\n",
+                "  H2 does not support runtime panics."
+            )
         );
     }
 }

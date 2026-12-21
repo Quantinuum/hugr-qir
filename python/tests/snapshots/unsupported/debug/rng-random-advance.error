@@ -1,1 +1,7 @@
-Compilation failed: Unsupported random operation: RandomAdvance (at guppy_examples/guppy-features/unsupported/rng-random-advance.py:17)
+HUGR-QIR compilation failed: Unsupported random operation.
+
+  --> guppy_examples/guppy-features/unsupported/rng-random-advance.py:17:5
+   |
+16 |     r = RNG(11)
+17 |     r.random_advance(1)
+   |     ^ This call uses RandomAdvance.

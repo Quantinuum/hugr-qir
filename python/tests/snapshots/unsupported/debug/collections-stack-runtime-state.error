@@ -1,1 +1,50 @@
-Compilation failed: Program may panic: Array already contains an element at this index (at guppylang/std/collections/stack.py:87); Array element is already borrowed (at guppylang/std/collections/stack.py:74); Option.unwrap: value is `Nothing` (at guppylang/std/collections/stack.py:87); Option.unwrap: value is `Some` (at guppylang/std/collections/stack.py:115); Option.unwrap: value is `Some` (at guppylang/std/collections/stack.py:74); Stack.discard_empty: stack is not empty (at guppylang/std/collections/stack.py:113); Stack.pop: stack is empty (at guppylang/std/collections/stack.py:86). Runtime panics are unsupported on H2.
+HUGR-QIR compilation failed: The program may panic at runtime
+
+  --> guppy_examples/guppy-features/unsupported/collections-stack-runtime-state.py:17:5
+   |
+16 |     stack = empty_stack[qubit, 3]()
+17 |     stack.push(qubit())
+   |     ^ Can panic with message: "Array element is already borrowed"
+   |       Panic from the Guppy standard library [1]
+   | ...
+27 |     if push_third:
+28 |         stack.push(third)
+   |         ^ Can panic with message: "Option.unwrap: value is `Some`"
+   |           Panic from the Guppy standard library [1]
+   | ...
+31 |
+32 |     top = stack.pop()
+   |           ^ Can panic with message: "Array already contains an element at
+   |             this index"
+   |             Panic from the Guppy standard library [3]
+   |           ^ Can panic with message: "Option.unwrap: value is `Nothing`"
+   |             Panic from the Guppy standard library [3]
+   | ...
+35 |     if push_second:
+36 |         discard(stack.pop())
+   |                 ^ Can panic with message: "Option.unwrap: value is
+   |                   `Nothing`"
+   |                   Panic from the Guppy standard library [3]
+   |                 ^ Can panic with message: "Stack.pop: stack is empty"
+   |                   Panic from the Guppy standard library [2]
+37 |     if push_third:
+38 |         discard(stack.pop())
+   |                 ^ Can panic with message: "Option.unwrap: value is
+   |                   `Nothing`"
+   |                   Panic from the Guppy standard library [3]
+   |                 ^ Can panic with message: "Stack.pop: stack is empty"
+   |                   Panic from the Guppy standard library [2]
+39 |     stack.discard_empty()
+   |     ^ Can panic with message: "Option.unwrap: value is `Some`"
+   |       Panic from the Guppy standard library [5]
+   |     ^ Can panic with message: "Stack.discard_empty: stack is not empty"
+   |       Panic from the Guppy standard library [4]
+
+  Guppy standard library origins
+    [1] guppylang/std/collections/stack.py:74
+    [2] guppylang/std/collections/stack.py:86
+    [3] guppylang/std/collections/stack.py:87
+    [4] guppylang/std/collections/stack.py:113
+    [5] guppylang/std/collections/stack.py:115
+
+  H2 does not support runtime panics.

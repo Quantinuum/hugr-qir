@@ -131,10 +131,7 @@ def test_conditional_outputs_fail_before_sinking(target: str, opt_level: str) ->
     for program in [conditional_outputs, branch_local_output]:
         with pytest.raises(
             ValueError,
-            match=(
-                r"Compilation failed: Detected conditional output tag "
-                r'"(left|right|local)"\.'
-            ),
+            match=r'Output tag "(left|right|local)" is recorded only on some paths',
         ):
             hugr_to_qir(
                 program.compile(),
@@ -151,16 +148,12 @@ def test_diagnostics_use_original_array_and_scalar_tags(target: str) -> None:
         (conditional_suffix_tag_output, "literal___INT"),
     ]:
         with pytest.raises(
-            ValueError, match="Detected conditional output tag"
+            ValueError, match="Some outputs depend on a branch"
         ) as error:
             hugr_to_qir(
                 program.compile(), target=target, output_format=OutputFormat.LLVM_IR
             )
-        assert str(error.value) == (
-            f'Compilation failed: Detected conditional output tag "{tag}". '
-            "Each tag must be output exactly once on every run. "
-            "Move the output outside conditional branches and loops."
-        )
+        assert f'Output tag "{tag}" is recorded only on some paths.' in str(error.value)
 
 
 @pytest.mark.parametrize("target", ["native", "quantinuum-hardware"])
@@ -177,7 +170,7 @@ def test_unconditional_and_constant_outputs_are_allowed(target: str) -> None:
 
 @pytest.mark.parametrize("target", ["native", "quantinuum-hardware"])
 def test_programs_without_outputs_are_rejected(target: str) -> None:
-    with pytest.raises(ValueError, match="Program has no outputs"):
+    with pytest.raises(ValueError, match="The program has no outputs"):
         hugr_to_qir(
             no_outputs.compile(), target=target, output_format=OutputFormat.LLVM_IR
         )
@@ -185,7 +178,7 @@ def test_programs_without_outputs_are_rejected(target: str) -> None:
 
 @pytest.mark.parametrize("target", ["native", "quantinuum-hardware"])
 def test_empty_array_does_not_record_a_result(target: str) -> None:
-    with pytest.raises(ValueError, match="Program records no output values"):
+    with pytest.raises(ValueError, match="The program records no output values"):
         hugr_to_qir(
             empty_array_output.compile(),
             target=target,
@@ -196,7 +189,7 @@ def test_empty_array_does_not_record_a_result(target: str) -> None:
 @pytest.mark.parametrize("target", ["native", "quantinuum-hardware"])
 def test_programs_without_measurements_are_rejected(target: str) -> None:
     for program in [no_measurements, optimized_away_measurement]:
-        with pytest.raises(ValueError, match="Program has no quantum measurements"):
+        with pytest.raises(ValueError, match="The program has no quantum measurements"):
             hugr_to_qir(
                 program.compile(), target=target, output_format=OutputFormat.LLVM_IR
             )
@@ -205,7 +198,7 @@ def test_programs_without_measurements_are_rejected(target: str) -> None:
 @pytest.mark.parametrize("target", ["native", "quantinuum-hardware"])
 def test_unrolling_cannot_duplicate_output_tags(target: str) -> None:
     with pytest.raises(
-        ValueError, match='Detected duplicate output tag "repeated" after optimization'
+        ValueError, match='Output tag "repeated" is repeated after optimization'
     ):
         hugr_to_qir(
             repeated_output.compile(), target=target, output_format=OutputFormat.LLVM_IR

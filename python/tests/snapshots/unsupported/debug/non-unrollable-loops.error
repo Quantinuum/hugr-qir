@@ -1,1 +1,9 @@
-Compilation failed: Loop cannot be unrolled: its iteration count is not known at compile time or exceeds the limit of 800. (at guppy_examples/guppy-features/unsupported/non-unrollable-loops.py:13)
+HUGR-QIR compilation failed: The compiler could not unroll a loop or recursion cycle.
+
+  --> guppy_examples/guppy-features/unsupported/non-unrollable-loops.py:13:16
+   |
+12 |         h(q1)
+13 |         if not measure(q1).read():
+   |                ^ This code is part of the cycle.
+
+  The iteration count is unknown at compile time or exceeds the limit of 800.

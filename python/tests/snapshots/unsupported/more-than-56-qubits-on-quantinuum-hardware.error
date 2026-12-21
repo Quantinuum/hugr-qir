@@ -1,1 +1,7 @@
-Compilation failed: Program requires more than 56 qubits (57) and therefore cannot be run on H2
+HUGR-QIR compilation failed: The program exceeds H2's qubit limit.
+
+  The program needs 57 qubits. H2 supports 56.
+
+  For source locations, regenerate the HUGR from Guppy with
+  `entrypoint.with_minimal_opt().compile(debug_mode=True)`, or pass
+  `debug_mode=True` to `guppy_to_qir_str` or `guppy_to_qir_bytes`.

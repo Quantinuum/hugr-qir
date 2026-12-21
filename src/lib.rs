@@ -87,8 +87,6 @@ pub mod rotation;
 #[non_exhaustive]
 pub struct CompileArgs {
     pub debug: u8,
-    /// Input debug locations still belong to their original Guppy functions.
-    pub guppy_source_scopes_preserved: bool,
 
     /// None means no output
     pub verbosity: Option<Level>,
@@ -106,7 +104,6 @@ impl Default for CompileArgs {
     fn default() -> Self {
         Self {
             debug: 0,
-            guppy_source_scopes_preserved: false,
             verbosity: None,
             validate: false,
             qsystem_pass: true,
@@ -178,11 +175,18 @@ impl CompileArgs {
         // Drop unreachable functions before inlining to avoid doing adversarial
         // expansion work in code that will be removed anyway.
         self.remove_dead_functions(hugr)?;
-        self.inline_calls(hugr)?;
-        if let Some(sources) = sources {
-            sources.record_call_sites(hugr);
+        let mut inlined_calls = HashSet::new();
+        if sources.is_some() {
+            self.inline_calls_with(hugr, |node| {
+                inlined_calls.insert(node);
+            })?;
+        } else {
+            self.inline_calls(hugr)?;
         }
         self.remove_dead_functions(hugr)?;
+        if let Some(sources) = sources {
+            sources.record_call_sites(hugr, &inlined_calls);
+        }
         self.normalize_hugr(hugr)?;
         RemoveKnownNonNegativeChecksPass::default().run(hugr)?;
         if self.validate {
@@ -216,8 +220,13 @@ impl CompileArgs {
     }
 
     pub fn inline_calls(&self, hugr: &mut Hugr) -> Result<()> {
-        inline_acyclic_scoped(hugr, PassScope::Global(Preserve::Entrypoint), |_, _| {
-            true // <- always inline, no matter what
+        self.inline_calls_with(hugr, |_| {})
+    }
+
+    fn inline_calls_with(&self, hugr: &mut Hugr, mut record_call: impl FnMut(Node)) -> Result<()> {
+        inline_acyclic_scoped(hugr, PassScope::Global(Preserve::Entrypoint), |_, node| {
+            record_call(node);
+            true
         })?;
         if self.validate {
             hugr.validate()?;
@@ -352,9 +361,19 @@ impl CompileArgs {
         if let CompileTarget::QuantinuumHardware = self.target
             && qubit_count > 56
         {
-            return Err(compilation_error::CompilationError::new(format!(
-                "Program requires more than 56 qubits ({qubit_count}) and therefore cannot be run on H2"
-            )).at(allocation_sites).into());
+            return Err(
+                CompilationError::new("The program exceeds H2's qubit limit.")
+                    .with_labels(allocation_sites.into_iter().map(|location| {
+                        (
+                            Some(location),
+                            "This allocation contributes to the total.".to_owned(),
+                        )
+                    }))
+                    .note(format!(
+                        "The program needs {qubit_count} qubits. H2 supports 56."
+                    ))
+                    .into(),
+            );
         }
 
         add_module_metadata(&namer, hugr, &module, qubit_count, result_count)?;
@@ -364,9 +383,9 @@ impl CompileArgs {
     }
 
     pub fn compile<'c>(&self, hugr: &mut Hugr, context: &'c Context) -> Result<Module<'c>> {
-        let guppy_sources = GuppySourceLocations::capture(hugr, self.guppy_source_scopes_preserved);
+        let guppy_sources = GuppySourceLocations::capture(hugr);
         let suggest_debug_mode = is_guppy_without_debug_info(hugr);
-        let error = match self.compile_module(hugr, context, EmitDebugInfo::Exclude, None) {
+        let mut error = match self.compile_module(hugr, context, EmitDebugInfo::Exclude, None) {
             Ok(module) => return Ok(module),
             Err(error) => error,
         };
@@ -376,11 +395,11 @@ impl CompileArgs {
             return Err(diagnostic);
         }
         if suggest_debug_mode
-            && error
-                .downcast_ref::<CompilationError>()
-                .is_some_and(|error| error.is_panic)
+            && let Some(diagnostic) = error
+                .downcast_mut::<CompilationError>()
+                .filter(|error| error.has_source_site)
         {
-            return Err(CompilationError::new(format!("{error}\n{GUPPY_DEBUG_HINT}")).into());
+            diagnostic.add_note(GUPPY_DEBUG_HINT);
         }
         Err(error)
     }
@@ -398,9 +417,7 @@ impl CompileArgs {
         let target = self.optimize_module_llvm(&module)?;
         validate_integer_division(&module)?;
         match sources.as_ref() {
-            Some(sources) => {
-                validate_no_panic_with_source(&module, |inst| sources.format_location(inst))?
-            }
+            Some(_) => validate_no_panic_with_source(&module, SourceLocationId::from_instruction)?,
             None => validate_no_panic(&module)?,
         }
         let operations = validate_outputs(
@@ -442,29 +459,46 @@ impl CompileArgs {
             )
             .err()?;
         let expected = diagnostic.downcast_ref::<CompilationError>();
-        if expected.is_some_and(|error| error.is_panic)
-            && original
-                .downcast_ref::<CompilationError>()
-                .is_some_and(|error| error.is_panic)
+        let original_expected = original.downcast_ref::<CompilationError>();
+        if let Some(panic) = expected.filter(|error| error.is_panic)
+            && let Some(original_panic) = original_expected.filter(|error| error.is_panic)
         {
-            return Some(diagnostic);
+            let missing_reasons = original_panic
+                .sites
+                .iter()
+                .filter(|(_, label)| !panic.sites.iter().any(|(_, recovered)| recovered == label));
+            let mut enriched = original_panic.clone();
+            enriched.panic_site_is_inevitable = original_panic.panic_site_is_inevitable
+                && panic.panic_site_is_inevitable
+                && original_panic.sites.first().map(|(_, label)| label)
+                    == panic.sites.first().map(|(_, label)| label);
+            enriched.sites = panic.sites.clone();
+            let enriched = enriched.with_labels(missing_reasons.cloned());
+            return Some(CompilationError::new(sources.render(&enriched)).into());
         }
-        if diagnostic.root_cause().to_string() != original.root_cause().to_string() {
+        let same_failure = match (expected, original_expected) {
+            (Some(expected), Some(original)) => expected.matches(original),
+            _ => diagnostic.root_cause().to_string() == original.root_cause().to_string(),
+        };
+        if !same_failure {
             return None;
         }
-        let locations = sources.format_locations(
-            expected
-                .into_iter()
-                .flat_map(|error| error.locations.iter().copied())
-                .chain(diagnostic.downcast_ref::<SourceLocationId>().copied()),
-        );
-        if locations.is_empty() {
-            return None;
-        }
-        if let Some(original) = original.downcast_ref::<CompilationError>() {
-            Some(CompilationError::new(format!("{original} (at {locations})")).into())
+        let location = diagnostic.downcast_ref::<SourceLocationId>().copied();
+        if let (Some(expected), Some(_)) = (expected, original_expected) {
+            let mut enriched = expected.clone();
+            if let Some(location) = location {
+                if enriched.sites.is_empty() {
+                    enriched = enriched.at([location]);
+                } else {
+                    for (site, _) in &mut enriched.sites {
+                        *site = site.or(Some(location));
+                    }
+                }
+            }
+            Some(CompilationError::new(sources.render(&enriched)).into())
         } else {
-            Some(diagnostic.context(format!("{original} (at {locations})")))
+            let error = CompilationError::new(original.to_string()).at(location);
+            location.map(|_| diagnostic.context(sources.render(&error)))
         }
     }
 }
@@ -484,21 +518,24 @@ fn validate_unique_result_tags(hugr: &impl HugrView<Node = Node>) -> Result<()> 
     let mut tags = HashSet::new();
     for (_, tag) in hugr_output_tags(hugr) {
         if !tags.insert(tag.clone()) {
-            let locations = hugr_output_tags(hugr)
+            let labels = hugr_output_tags(hugr)
                 .filter(|(_, other)| *other == tag)
-                .filter_map(|(node, _)| SourceLocationId::from_node(hugr, node));
-            return Err(CompilationError::new(format!(
-                "Duplicate result tag {tag:?}; every output tag must be unique",
-            ))
-            .at(locations)
-            .into());
+                .map(|(node, _)| {
+                    (
+                        SourceLocationId::from_node(hugr, node),
+                        format!("Uses the duplicate output tag {tag:?}."),
+                    )
+                });
+            return Err(CompilationError::new("Output tags must be unique.")
+                .with_labels(labels)
+                .note("Give each output a different tag.")
+                .into());
         }
     }
     if tags.is_empty() {
-        return Err(compilation_error::CompilationError::new(
-            "Program has no outputs. Add an output call to record a result.",
-        )
-        .into());
+        return Err(CompilationError::new("The program has no outputs.")
+            .note("Call output to record a result.")
+            .into());
     }
     Ok(())
 }

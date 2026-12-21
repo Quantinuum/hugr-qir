@@ -28,6 +28,6 @@ def main() -> None:
 def test_zero_div(validate_qir: bool) -> None:  # noqa: FBT001
     with pytest.raises(
         Exception,
-        match=("Program always panics: Attempted division by 0"),
+        match='Code can panic with message: "Attempted division by 0"',
     ):
         guppy_to_qir_str(main, validate_qir=validate_qir)

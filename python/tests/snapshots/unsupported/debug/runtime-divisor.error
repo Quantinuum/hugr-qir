@@ -1,1 +1,11 @@
-Compilation failed: A division or modulo operation required a divisor whose value could not be determined at compile time, this is unsupported. (at guppy_examples/guppy-features/unsupported/runtime-divisor.py:15, guppylang/std/num.py:446)
+HUGR-QIR compilation failed: Integer division and modulo require a constant divisor.
+
+  --> guppy_examples/guppy-features/unsupported/runtime-divisor.py:15:30
+   |
+14 |
+15 |     output("random_divisor", shot // random)
+   |                              ^ The divisor must be known at compile time.
+   |                                Error from the Guppy standard library [1]
+
+  Guppy standard library origins
+    [1] guppylang/std/num.py:446
