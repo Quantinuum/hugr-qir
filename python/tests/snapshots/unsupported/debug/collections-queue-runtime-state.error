@@ -1,0 +1,13 @@
+HUGR-QIR compilation failed: The program may panic at runtime
+
+  --> guppy_examples/guppy-features/unsupported/collections-queue-runtime-state.py:27:5
+   |
+26 |     queue.pop()
+27 |     queue.discard_empty()
+   |     ^ Can panic with message: "Option.unwrap: value is `Some`"
+   |       Panic from the Guppy standard library [1]
+
+  Guppy standard library origins
+    [1] guppylang/std/collections/queue.py:124
+
+  H2 does not support runtime panics.

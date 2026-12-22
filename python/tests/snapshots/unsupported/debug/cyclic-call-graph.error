@@ -1,0 +1,23 @@
+HUGR-QIR compilation failed: The compiler could not unroll recursion.
+
+  Call cycle: a → b → d → c → a
+
+  --> guppy_examples/guppy-features/unsupported/cyclic-call-graph.py:11:5
+   |
+10 | def a(q: qubit) -> None:
+11 |     b(q)
+   |     ^ a calls b.
+   | ...
+17 |     x(q)
+18 |     d(q)
+   |     ^ b calls d.
+   | ...
+24 |     x(q)
+25 |     a(q)
+   |     ^ c calls a.
+   | ...
+31 |     x(q)
+32 |     c(q)
+   |     ^ d calls c.
+
+  The iteration count is unknown at compile time or exceeds the limit of 800.

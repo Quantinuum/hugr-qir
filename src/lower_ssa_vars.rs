@@ -3902,7 +3902,7 @@ dead:
         let module = load_module_from_ir(&context, "dead_outputs", &ir).unwrap();
         verify_module(&module).unwrap();
         assert_eq!(count_record_output_calls(&module), 3);
-        crate::validate_outputs::validate_outputs(&module, crate::DEFAULT_MAX_LOOP_UNROLL)
+        crate::validate_outputs::validate_outputs(&module, crate::DEFAULT_MAX_LOOP_UNROLL, None)
             .unwrap()
             .validate_required()
             .unwrap();

@@ -1,0 +1,11 @@
+HUGR-QIR compilation failed: Unsupported random operation.
+
+  --> guppy_examples/guppy-features/unsupported/rng-discrete-distribution.py:14:14
+   |
+13 |     rng = RNG(11)
+14 |     sample = distribution.sample(rng)
+   |              ^ This call uses RandomFloat.
+   |                Error from the Guppy standard library [1]
+
+  Guppy standard library origins
+    [1] guppylang/std/qsystem/random.py:138

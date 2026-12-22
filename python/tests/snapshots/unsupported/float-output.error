@@ -1,0 +1,7 @@
+HUGR-QIR compilation failed: Float output is not supported on H2 hardware.
+
+  This output contains a floating-point value.
+
+  For source locations, regenerate the HUGR from Guppy with
+  `entrypoint.with_minimal_opt().compile(debug_mode=True)`, or pass
+  `debug_mode=True` to `guppy_to_qir_str` or `guppy_to_qir_bytes`.

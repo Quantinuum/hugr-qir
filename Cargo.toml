@@ -10,6 +10,7 @@ py = ["dep:pyo3"]
 
 [dependencies]
 anyhow = "1.0"
+cap-std = "4.0.3"
 clap = "4.6"
 clap-verbosity-flag = "3.0"
 clio = { version = "0.3.5", features = ["clap-parse"] }
@@ -28,7 +29,12 @@ serde = "1.0"
 strum = "0.28.0"
 tket = "0.23.2"
 tket-qsystem = { version = "0.30.2", features = ["cli"] }
+unicode-width = "0.2"
+url = "2.5"
 wasmparser = { version = "0.264", default-features = false }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [dev-dependencies]
 insta = "1.47"

@@ -169,7 +169,14 @@ impl CodegenExtension for WasmCodegen {
                 |session, hugr_type| result_type(session, hugr_type),
             )
             .simple_extension_op(move |context, args, _: wasm::WasmOpDef| {
-                emit_wasm_op(self.wasm_file.as_deref(), &self.funcs, context, args)
+                emit_wasm_op(self.wasm_file.as_deref(), &self.funcs, context, args).map_err(
+                    |mut error| {
+                        if let Some(diagnostic) = error.downcast_mut::<CompilationError>() {
+                            diagnostic.has_source_site = true;
+                        }
+                        error
+                    },
+                )
             })
             .custom_const({
                 move |ctx, _mod: &wasm::ConstWasmModule| {

@@ -65,6 +65,20 @@ Source file: `guppy_examples/guppy-features/supported/result-arrays.py`
 :language: python
 ```
 
+## Unsupported: floating-point outputs
+
+H2 cannot record floating-point scalars or arrays.
+
+```{literalinclude} ../../guppy_examples/guppy-features/unsupported/float-output.py
+:language: python
+:linenos:
+```
+
+```{literalinclude} ../../python/tests/snapshots/unsupported/debug/float-output.error
+:language: text
+:caption: Expected diagnostic with Guppy debug information
+```
+
 ## Unsupported: conditional outputs
 
 In this example, `"r"` is unconditional, but `"true"` and `"false"` are only
@@ -73,13 +87,12 @@ two branches use different tags.
 
 ```{literalinclude} ../../guppy_examples/guppy-features/unsupported/branched-output.py
 :language: python
-:lines: 1-18
+:linenos:
 ```
 
-Expected compilation error:
-
-```{literalinclude} ../../python/tests/snapshots/unsupported/branched-output.error
+```{literalinclude} ../../python/tests/snapshots/unsupported/debug/branched-output.error
 :language: text
+:caption: Expected diagnostic with Guppy debug information
 ```
 
 Move the output after the branch, as in the scalar example above. Giving two

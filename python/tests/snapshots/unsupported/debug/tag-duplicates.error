@@ -1,0 +1,15 @@
+HUGR-QIR compilation failed: Output tags must be unique.
+
+  --> guppy_examples/guppy-features/unsupported/tag-duplicates.py:8:5
+   |
+ 7 | def main() -> None:
+ 8 |     output("duplicated", 1)
+   |     ^ Uses the duplicate output tag "duplicated".
+ 9 |     output("duplicated", measure(qubit()).read())
+   |     ^ Uses the duplicate output tag "duplicated".
+10 |     output("duplicated", array(4, 5, 6))
+   |     ^ Uses the duplicate output tag "duplicated".
+11 |     output("duplicated", array(True, False, True))
+   |     ^ Uses the duplicate output tag "duplicated".
+
+  Give each output a different tag.

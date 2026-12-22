@@ -1,1 +1,4 @@
-Compilation failed: Program has no quantum measurements. Add a quantum measurement; programs containing only classical computations are unsupported.
+HUGR-QIR compilation failed: The program has no quantum measurements.
+
+  Add a quantum measurement. Programs with only classical computation are
+  unsupported.

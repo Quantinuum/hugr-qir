@@ -1,0 +1,13 @@
+HUGR-QIR compilation failed: The compiler could not unroll recursion.
+
+  Call cycle: recursive_func → recursive_func
+
+  --> guppy_examples/guppy-features/unsupported/complex-recursion.py:14:8
+   |
+13 |     q_temp = qubit()
+14 |     if measure(q_temp).read():
+   |        ^ Recursion condition.
+15 |         return recursive_func(q)
+   |                ^ Recursive call.
+
+  The iteration count is unknown at compile time or exceeds the limit of 800.

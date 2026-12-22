@@ -36,10 +36,9 @@ impl CodegenExtension for RandomCodegenExtension {
             .simple_extension_op(|context, args, op| {
                 // TODO: Remove this and update the examples/docs once RandomAdvance is supported on hardware
                 if matches!(op, RandomOp::RandomAdvance) {
-                    return Err(CompilationError::new(
-                        "Unsupported random operation: RandomAdvance",
-                    )
-                    .into());
+                    return Err(CompilationError::new("Unsupported random operation.")
+                        .label(None, "This call uses RandomAdvance.")
+                        .into());
                 }
                 RandomEmitter(context).emit(args, op)
             })
@@ -169,7 +168,9 @@ impl<'c, H: HugrView<Node = Node>> RandomEmitter<'c, '_, '_, H> {
                 )
             }
             RandomOp::DeleteRNGContext => args.outputs.finish(self.builder(), []),
-            _ => Err(CompilationError::new(format!("Unsupported random operation: {op:?}")).into()),
+            _ => Err(CompilationError::new("Unsupported random operation.")
+                .label(None, format!("This call uses {op:?}."))
+                .into()),
         }
     }
 }
@@ -231,7 +232,7 @@ mod test {
                 .downcast_ref::<CompilationError>()
                 .unwrap()
                 .to_string(),
-            "Unsupported random operation: RandomAdvance"
+            "Unsupported random operation.\n\n  This call uses RandomAdvance."
         );
     }
 }

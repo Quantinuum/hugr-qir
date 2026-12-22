@@ -1,0 +1,7 @@
+HUGR-QIR compilation failed: Float output is not supported on H2 hardware.
+
+  --> guppy_examples/guppy-features/unsupported/float-output.py:9:5
+  |
+8 |     output("q", measure(qubit()).read())
+9 |     output("score", 0.25)
+  |     ^ This output contains a floating-point value.

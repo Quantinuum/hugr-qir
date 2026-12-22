@@ -3,13 +3,28 @@
 use std::collections::{HashMap, HashSet};
 
 use anyhow::Result;
+use hugr::extension::simple_op::MakeExtensionOp;
+use hugr::{Hugr, HugrView, Node};
+use tket_qsystem::extension::result::ResultOp;
 
 use crate::compilation_error::CompilationError;
+use crate::guppy_source_locations::SourceLocationId;
 use crate::inkwell::{
     module::Module,
-    values::{BasicValueEnum, CallSiteValue, InstructionOpcode, Operand, PointerValue},
+    values::{
+        BasicValueEnum, CallSiteValue, InstructionOpcode, InstructionValue, Operand, PointerValue,
+    },
 };
 use crate::llvm_unroll::ensure_no_loops;
+
+pub(super) fn hugr_output_tags(
+    hugr: &impl HugrView<Node = Node>,
+) -> impl Iterator<Item = (Node, String)> {
+    hugr.nodes().filter_map(|node| {
+        let op = hugr.get_optype(node).as_extension_op()?;
+        Some((node, ResultOp::from_extension_op(op).ok()?.tag))
+    })
+}
 
 pub(super) struct RequiredOperationsCheck {
     has_output: bool,
@@ -20,15 +35,17 @@ impl RequiredOperationsCheck {
     /// Require recorded values and a quantum measurement in the optimized program.
     pub(super) fn validate_required(self) -> Result<()> {
         if !self.has_output {
-            return Err(CompilationError::new(
-                "Program records no output values. Add an output call with a scalar or a nonempty array.",
-            )
-            .into());
+            return Err(
+                CompilationError::new("The program records no output values.")
+                    .note("Call output with a scalar or a nonempty array to record a result.")
+                    .into(),
+            );
         }
         if !self.has_measurement {
             return Err(CompilationError::new(
-                "Program has no quantum measurements. Add a quantum measurement; programs containing only classical computations are unsupported.",
+                "The program has no quantum measurements.",
             )
+            .note("Add a quantum measurement. Programs with only classical computation are unsupported.")
             .into());
         }
         Ok(())
@@ -61,6 +78,8 @@ fn output_tag(tag: &str) -> (&str, Option<u64>) {
 fn conditionally_selected_tag_error<'ctx>(
     pointer: Option<PointerValue<'ctx>>,
     strings: &HashMap<PointerValue<'ctx>, String>,
+    record_output: InstructionValue<'ctx>,
+    source_hugr: Option<&Hugr>,
 ) -> CompilationError {
     let mut pending = pointer.into_iter().collect::<Vec<_>>();
     let mut visited = HashSet::new();
@@ -91,20 +110,47 @@ fn conditionally_selected_tag_error<'ctx>(
     }
     tags.sort_unstable();
     tags.dedup();
-    let description = if tags.is_empty() {
-        "a conditionally selected output tag".to_owned()
-    } else {
-        let names = tags
+    // LLVM can merge the recording calls and discard their distinct locations.
+    // The tags still identify the original HUGR output operations.
+    let locations = source_hugr
+        .into_iter()
+        .flat_map(|hugr| {
+            let tags = &tags;
+            hugr_output_tags(hugr).filter_map(move |(node, tag)| {
+                tags.binary_search(&tag.as_str()).ok()?;
+                Some((tag, SourceLocationId::from_node(hugr, node)?))
+            })
+        })
+        .collect::<Vec<_>>();
+    let record_location = SourceLocationId::from_instruction(record_output);
+    if tags.is_empty() {
+        return conditional_output_error()
+            .label(record_location, "The output tag is selected at runtime.");
+    }
+    let mut error = conditional_output_error();
+    for tag in tags {
+        let label = conditional_tag_label(tag);
+        let mut sites = locations
             .iter()
-            .map(|name| format!("{name:?}"))
-            .collect::<Vec<_>>()
-            .join(" / ");
-        let plural = if tags.len() == 1 { "" } else { "s" };
-        format!("conditional output tag{plural} {names}")
-    };
-    CompilationError::new(format!(
-        "Detected {description}. Each tag must be output exactly once on every run. Move the output outside conditional branches and loops."
-    ))
+            .filter(|(candidate, _)| candidate == tag)
+            .map(|(_, id)| (Some(*id), label.clone()))
+            .peekable();
+        if sites.peek().is_some() {
+            error = error.with_labels(sites);
+        } else {
+            error = error.label(record_location, label);
+        }
+    }
+    error
+}
+
+fn conditional_output_error() -> CompilationError {
+    CompilationError::new("Some outputs depend on a branch.")
+        .note("Record each tag exactly once on every run. Choose the value in the branch and call output after it.")
+}
+
+fn conditional_tag_label(tag: &str) -> String {
+    format!("Output tag {tag:?} is recorded only on some paths.")
 }
 
 /// Require a single call site per scalar output or array element, executed on
@@ -114,6 +160,7 @@ fn conditionally_selected_tag_error<'ctx>(
 pub(super) fn validate_outputs(
     module: &Module,
     max_loop_unroll: usize,
+    source_hugr: Option<&Hugr>,
 ) -> Result<RequiredOperationsCheck> {
     let graphs = ensure_no_loops(module, max_loop_unroll)?;
     let strings = module
@@ -136,7 +183,7 @@ pub(super) fn validate_outputs(
     let mut unreachable_outputs = Vec::new();
     for graph in graphs {
         let required = graph.required_on_return_paths();
-        let mut tags = HashMap::<&str, HashSet<Option<u64>>>::new();
+        let mut tags = HashMap::<&str, HashMap<Option<u64>, _>>::new();
         for (i, block) in graph.blocks.iter().enumerate() {
             for inst in block.get_instructions() {
                 let Ok(call) = CallSiteValue::try_from(inst) else {
@@ -165,17 +212,41 @@ pub(super) fn validate_outputs(
                 };
                 let tag = tag_pointer
                     .and_then(|pointer| strings.get(&pointer))
-                    .ok_or_else(|| conditionally_selected_tag_error(tag_pointer, &strings))?;
+                    .ok_or_else(|| {
+                        conditionally_selected_tag_error(tag_pointer, &strings, inst, source_hugr)
+                    })?;
                 let (user_tag, array_index) = output_tag(tag);
                 let indices = tags.entry(user_tag).or_default();
-                let duplicate = indices.contains(&None)
+                let duplicate = indices.contains_key(&None)
                     || (array_index.is_none() && !indices.is_empty())
-                    || !indices.insert(array_index);
+                    || indices.contains_key(&array_index);
                 if duplicate {
-                    return Err(CompilationError::new(format!("Detected duplicate output tag {user_tag:?} after optimization. Every output tag must have a single call site. Move output calls outside of loops")).into());
+                    let labels = indices
+                        .iter()
+                        .filter(|(index, _)| {
+                            index.is_none() || array_index.is_none() || **index == array_index
+                        })
+                        .map(|(_, previous)| *previous)
+                        .chain([inst])
+                        .map(|call| {
+                            (
+                                SourceLocationId::from_instruction(call),
+                                format!("Output tag {user_tag:?} is repeated after optimization."),
+                            )
+                        });
+                    return Err(CompilationError::new("Output tags must be unique.")
+                        .with_labels(labels)
+                        .note("Move output calls outside loops so each tag has a single call site.")
+                        .into());
                 }
+                indices.insert(array_index, inst);
                 if !required[i] {
-                    return Err(CompilationError::new(format!("Detected conditional output tag {user_tag:?}. Each tag must be output exactly once on every run. Move the output outside conditional branches and loops.")).into());
+                    return Err(conditional_output_error()
+                        .label(
+                            SourceLocationId::from_instruction(inst),
+                            conditional_tag_label(user_tag),
+                        )
+                        .into());
                 }
             }
         }
@@ -252,7 +323,7 @@ mod tests {
             ))
             .unwrap();
         module.verify().unwrap();
-        validate_outputs(&module, crate::DEFAULT_MAX_LOOP_UNROLL)?.validate_required()
+        validate_outputs(&module, crate::DEFAULT_MAX_LOOP_UNROLL, None)?.validate_required()
     }
 
     #[test]
@@ -267,7 +338,7 @@ mod tests {
         assert!(
             error
                 .to_string()
-                .contains("Detected duplicate output tag \"out\"")
+                .contains("Output tag \"out\" is repeated after optimization.")
         );
     }
 
@@ -294,7 +365,7 @@ mod tests {
         assert!(
             error
                 .to_string()
-                .contains("Detected duplicate output tag \"out\"")
+                .contains("Output tag \"out\" is repeated after optimization.")
         );
     }
 
@@ -312,7 +383,7 @@ mod tests {
             assert!(
                 error
                     .to_string()
-                    .contains("Detected duplicate output tag \"out\"")
+                    .contains("Output tag \"out\" is repeated after optimization.")
             );
         }
     }
@@ -342,7 +413,7 @@ mod tests {
         assert!(
             error
                 .to_string()
-                .contains("Detected conditional output tag \"out\"")
+                .contains("Output tag \"out\" is recorded only on some paths.")
         );
     }
 
@@ -357,7 +428,12 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             error.to_string(),
-            "Detected conditional output tag \"out\". Each tag must be output exactly once on every run. Move the output outside conditional branches and loops."
+            concat!(
+                "Some outputs depend on a branch.\n\n",
+                "  Output tag \"out\" is recorded only on some paths.\n\n",
+                "  Record each tag exactly once on every run. Choose the value in the branch and\n",
+                "  call output after it."
+            )
         );
     }
 
@@ -372,11 +448,9 @@ mod tests {
              ret void",
         )
         .unwrap_err();
-        assert!(
-            error
-                .to_string()
-                .contains("Detected conditional output tags \"left\" / \"right\".")
-        );
+        for tag in ["left", "right"] {
+            assert!(error.to_string().contains(&conditional_tag_label(tag)));
+        }
     }
 
     #[test]
@@ -393,11 +467,15 @@ mod tests {
              ret void",
         )
         .unwrap_err();
-        assert!(
-            error.to_string().contains(
-                "Detected conditional output tags \"literal___INT\" / \"out\" / \"right\"."
-            )
-        );
+        for tag in ["literal___INT", "out", "right"] {
+            assert_eq!(
+                error
+                    .to_string()
+                    .matches(&conditional_tag_label(tag))
+                    .count(),
+                1
+            );
+        }
     }
 
     #[test]
@@ -412,7 +490,7 @@ mod tests {
         assert!(
             error
                 .to_string()
-                .contains("Detected conditional output tag \"left\".")
+                .contains("Output tag \"left\" is recorded only on some paths.")
         );
     }
 
@@ -427,7 +505,12 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             error.to_string(),
-            "Detected a conditionally selected output tag. Each tag must be output exactly once on every run. Move the output outside conditional branches and loops."
+            concat!(
+                "Some outputs depend on a branch.\n\n",
+                "  The output tag is selected at runtime.\n\n",
+                "  Record each tag exactly once on every run. Choose the value in the branch and\n",
+                "  call output after it."
+            )
         );
     }
 
@@ -464,7 +547,7 @@ mod tests {
             ret void",
         )
         .unwrap_err();
-        assert!(error.to_string().contains("Detected duplicate output tag"));
+        assert!(error.to_string().contains("Output tags must be unique."));
     }
 
     #[test]
@@ -478,7 +561,7 @@ mod tests {
         assert!(
             error
                 .to_string()
-                .contains("Program records no output values")
+                .contains("The program records no output values")
         );
     }
 
@@ -488,7 +571,7 @@ mod tests {
         assert!(
             error
                 .to_string()
-                .contains("Program records no output values")
+                .contains("The program records no output values")
         );
     }
 
@@ -507,7 +590,7 @@ mod tests {
             assert!(
                 error
                     .to_string()
-                    .contains("Program has no quantum measurements")
+                    .contains("The program has no quantum measurements")
             );
         }
     }

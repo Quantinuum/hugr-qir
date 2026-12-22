@@ -262,7 +262,8 @@ def test_missing_wasm_file_is_a_compilation_error(
     hugr = compile_helios_single_call_hugr(helios_wasm_file, "nothing", lookup_by_id)
     with pytest.raises(ValueError, match="no wasm file was provided") as error:
         hugr_to_qir(hugr)
-    assert str(error.value).startswith("Compilation failed: Wasm function")
+    assert str(error.value).startswith("HUGR-QIR compilation failed: Wasm function")
+    assert "`debug_mode=True`" in str(error.value)
     assert isinstance(error.value.__cause__, CompilationError)
     assert "compiler bug" not in str(error.value)
 

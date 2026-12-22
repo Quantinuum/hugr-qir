@@ -7,7 +7,6 @@ wide unsigned division does not establish that the hardware computes it correctl
 import re
 from typing import no_type_check
 
-import pytest
 from guppylang import array, guppy, qubit
 from guppylang.std.builtins import output
 from guppylang.std.num import nat
@@ -15,6 +14,8 @@ from guppylang.std.qsystem.random import RNG
 from guppylang.std.qsystem.utils import get_current_shot
 from guppylang.std.quantum import measure
 from hugr_qir.guppy_to_qir import guppy_to_qir_str
+
+from tests.unsupported_examples import expect_panic
 
 
 @guppy
@@ -128,9 +129,7 @@ def test_random_int_fits_a_signed_32_bit_bound() -> None:
 
 
 def test_random_int_to_nat_keeps_panic() -> None:
-    with pytest.raises(
-        Exception, match="Program may panic: is_to_u called on negative value"
-    ):
+    with expect_panic("may", "is_to_u called on negative value"):
         guppy_to_qir_str(unguarded_random_to_nat, validate_qir=False)
 
 
@@ -146,10 +145,7 @@ def test_range_survives_helper_branch_tuple_and_array() -> None:
 
 def test_potentially_negative_conversion_keeps_panic() -> None:
     for validate in [False, True]:
-        with pytest.raises(
-            Exception,
-            match=("Program may panic: is_to_u called on negative value"),
-        ):
+        with expect_panic("may", "is_to_u called on negative value"):
             guppy_to_qir_str(potentially_negative_conversion, validate_qir=validate)
 
 

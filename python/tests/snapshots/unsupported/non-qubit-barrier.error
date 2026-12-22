@@ -1,1 +1,7 @@
-Compilation failed: H2 barriers cannot contain non-qubit types
+HUGR-QIR compilation failed: H2 barriers accept only qubits.
+
+  This barrier has an argument of type int<6>.
+
+  For source locations, regenerate the HUGR from Guppy with
+  `entrypoint.with_minimal_opt().compile(debug_mode=True)`, or pass
+  `debug_mode=True` to `guppy_to_qir_str` or `guppy_to_qir_bytes`.

@@ -1,1 +1,7 @@
-Compilation failed: Program always panics: Array element is already borrowed
+HUGR-QIR compilation failed: The program will panic at runtime
+
+  Code can panic with message: "Array element is already borrowed"
+
+  For source locations, regenerate the HUGR from Guppy with
+  `entrypoint.with_minimal_opt().compile(debug_mode=True)`, or pass
+  `debug_mode=True` to `guppy_to_qir_str` or `guppy_to_qir_bytes`.

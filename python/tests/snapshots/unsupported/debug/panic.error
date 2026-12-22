@@ -1,0 +1,9 @@
+HUGR-QIR compilation failed: The program may panic at runtime
+
+  --> guppy_examples/guppy-features/unsupported/panic.py:12:9
+   |
+11 |     if measure(fake_ancilla).read():
+12 |         panic("Criteria not met")
+   |         ^ Can panic with message: "Criteria not met"
+
+  H2 does not support runtime panics.

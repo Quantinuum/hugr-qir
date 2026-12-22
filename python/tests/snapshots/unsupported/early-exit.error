@@ -1,1 +1,9 @@
-Compilation failed: Program may panic: Postselected: Criteria not met. Runtime panics are unsupported on H2.
+HUGR-QIR compilation failed: The program may panic at runtime
+
+  Code can panic with message: "Postselected: Criteria not met"
+
+  H2 does not support runtime panics.
+
+  For source locations, regenerate the HUGR from Guppy with
+  `entrypoint.with_minimal_opt().compile(debug_mode=True)`, or pass
+  `debug_mode=True` to `guppy_to_qir_str` or `guppy_to_qir_bytes`.

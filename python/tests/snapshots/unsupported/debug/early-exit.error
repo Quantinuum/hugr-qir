@@ -1,0 +1,9 @@
+HUGR-QIR compilation failed: The program may panic at runtime
+
+  --> guppy_examples/guppy-features/unsupported/early-exit.py:12:9
+   |
+11 |     if measure(fake_ancilla).read():
+12 |         exit("Postselected: Criteria not met", 1)
+   |         ^ Can panic with message: "Postselected: Criteria not met"
+
+  H2 does not support runtime panics.

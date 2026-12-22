@@ -1,6 +1,7 @@
 """Cli for hugr-qir."""
 
 import tempfile
+from collections.abc import Sequence
 from importlib.metadata import version
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from quantinuum_qircheck import qircheck
 from quantinuum_qircheck.qircheck import ValidationError
 
 from hugr_qir._hugr_qir import (
+    COMPILATION_FAILURE_HEADING,
     CompilationError,
     cli,
     compile_target_choices,
@@ -89,6 +91,13 @@ CONTEXT_SETTINGS = {"help_option_names": ["-h", "--help"]}
     default=None,
     help="Name of wasm binary file to link against (optional)",
 )
+@click.option(
+    "--source-root",
+    "source_roots",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    multiple=True,
+    help="Trusted directory for diagnostic source excerpts. May be repeated.",
+)
 @click.version_option(version=version("hugr_qir"))
 def hugr_qir(  # noqa: PLR0913, PLR0917
     validate_qir: bool,
@@ -100,6 +109,7 @@ def hugr_qir(  # noqa: PLR0913, PLR0917
     hugr_file: Path,
     outfile: Path | None,
     wasm_file: Path | None,
+    source_roots: Sequence[Path] = (),
 ) -> None:
     """Convert a HUGR file to QIR.
 
@@ -118,6 +128,7 @@ def hugr_qir(  # noqa: PLR0913, PLR0917
             hugr_file,
             outfile,
             wasm_file,
+            source_roots,
         )
     except ValueError as e:
         raise click.ClickException(str(e)) from e
@@ -125,7 +136,7 @@ def hugr_qir(  # noqa: PLR0913, PLR0917
 
 def _unexpected_failure(details: str) -> str:
     return (
-        f"Compilation failed unexpectedly: {details}\n"
+        f"{COMPILATION_FAILURE_HEADING} unexpectedly: {details}\n"
         "This may be a compiler bug. Please report it with a reproducing example."
     )
 
@@ -134,7 +145,7 @@ def _run_compiler(*args: str) -> None:
     try:
         cli(*args)
     except CompilationError as e:
-        message = f"Compilation failed: {e}"
+        message = f"{COMPILATION_FAILURE_HEADING}: {e}"
         raise ValueError(message) from e
     except (KeyboardInterrupt, SystemExit, GeneratorExit):
         raise
@@ -153,6 +164,7 @@ def hugr_qir_impl(  # noqa: PLR0913, PLR0917
     hugr_file: Path,
     outfile: Path | None,
     wasm_file: Path | None,
+    source_roots: Sequence[Path] = (),
 ) -> None:
     options = ["-q"]
     options.extend(["-t", target])
@@ -162,6 +174,8 @@ def hugr_qir_impl(  # noqa: PLR0913, PLR0917
     options.extend(["-f", format_setting])
     if wasm_file:
         options.extend(["--wasm-file", str(wasm_file)])
+    for root in source_roots:
+        options.extend(["--source-root", str(root)])
     if validate_hugr:
         options.append("--validate")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp_dir:
@@ -182,7 +196,8 @@ def hugr_qir_impl(  # noqa: PLR0913, PLR0917
                 e.error_message if isinstance(e, ValidationError) else str(e)
             )
             msg = (
-                f"Compilation failed: Generated QIR failed validation: {error_message}"
+                f"{COMPILATION_FAILURE_HEADING}: Generated QIR failed validation.\n"
+                f"\n  {error_message}"
             )
             raise ValueError(msg) from e
 

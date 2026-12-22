@@ -83,8 +83,9 @@ impl PreludeCodegen for QirPreludeCodegen {
                 )?);
             } else {
                 return Err(crate::compilation_error::CompilationError::new(
-                    "H2 barriers cannot contain non-qubit types",
+                    "H2 barriers accept only qubits.",
                 )
+                .label(None, format!("This barrier has an argument of type {ty}."))
                 .into());
             }
         }
@@ -242,14 +243,15 @@ fn emit_qis_qfree<'c, H: HugrView<Node = Node>>(
     Ok(())
 }
 
-/// A helper to emit a qir __quantum__rt__qubit_allocate call.
-/// Returns a qir Qubit pointer.
+pub(crate) const QUBIT_ALLOCATE: &str = "__quantum__rt__qubit_allocate";
+
+/// Emits a QIR allocation call and returns its qubit pointer.
 fn emit_qis_qalloc<'c, H: HugrView<Node = Node>>(
     context: &mut EmitFuncContext<'c, '_, H>,
 ) -> Result<BasicValueEnum<'c>> {
     let qb_ty = context.llvm_type(&qb_t())?;
     let qalloc_t = qb_ty.fn_type(&[], false);
-    let qalloc_func = context.get_extern_func("__quantum__rt__qubit_allocate", qalloc_t)?;
+    let qalloc_func = context.get_extern_func(QUBIT_ALLOCATE, qalloc_t)?;
     let Some(qb) = context
         .builder()
         .build_call(qalloc_func, &[], "")?
@@ -441,10 +443,7 @@ mod test {
         .unwrap();
 
         let err = format!("{err:#}");
-        assert!(
-            err.contains("H2 barriers cannot contain non-qubit types"),
-            "{err}"
-        );
+        assert!(err.contains("H2 barriers accept only qubits."), "{err}");
     }
 
     #[rstest]
@@ -460,10 +459,7 @@ mod test {
         .unwrap();
         let err = format!("{err:#}");
 
-        assert!(
-            err.contains("H2 barriers cannot contain non-qubit types"),
-            "{err}"
-        );
+        assert!(err.contains("H2 barriers accept only qubits."), "{err}");
     }
 
     #[rstest]

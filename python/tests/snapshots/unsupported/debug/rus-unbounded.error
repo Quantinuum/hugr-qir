@@ -1,0 +1,13 @@
+HUGR-QIR compilation failed: The compiler could not unroll a loop.
+
+  --> guppy_examples/repeat-until-success/unsupported/rus-unbounded.py:24:12
+   |
+23 |         t(a)
+24 |         if measure(h(a)).read():
+   |            ^ Branch condition.
+   | ...
+31 |         t(b)
+32 |         if measure(h(b)).read():
+   |            ^ Loop exit condition.
+
+  The iteration count is unknown at compile time or exceeds the limit of 800.

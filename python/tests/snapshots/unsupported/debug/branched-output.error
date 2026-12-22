@@ -1,0 +1,13 @@
+HUGR-QIR compilation failed: Some outputs depend on a branch.
+
+  --> guppy_examples/guppy-features/unsupported/branched-output.py:14:9
+   |
+13 |     if r:
+14 |         output("true", True)
+   |         ^ Output tag "true" is recorded only on some paths.
+15 |     else:
+16 |         output("false", True)
+   |         ^ Output tag "false" is recorded only on some paths.
+
+  Record each tag exactly once on every run. Choose the value in the branch and
+  call output after it.

@@ -52,12 +52,12 @@ generation to fail.
 
 ```{literalinclude} ../../../guppy_examples/guppy-features/unsupported/non-qubit-barrier.py
 :language: python
+:linenos:
 ```
 
-Expected error:
-
-```{literalinclude} ../../../python/tests/snapshots/unsupported/non-qubit-barrier.error
+```{literalinclude} ../../../python/tests/snapshots/unsupported/debug/non-qubit-barrier.error
 :language: text
+:caption: Expected diagnostic with Guppy debug information
 ```
 
 ## Memory swap

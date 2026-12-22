@@ -1,0 +1,9 @@
+HUGR-QIR compilation failed: The compiler could not unroll a loop.
+
+  --> guppy_examples/guppy-features/unsupported/runtime-bound-loop.py:11:14
+   |
+10 |     i = get_current_shot()
+11 |     for _ in range(i):
+   |              ^ Loop exit condition.
+
+  The iteration count is unknown at compile time or exceeds the limit of 800.

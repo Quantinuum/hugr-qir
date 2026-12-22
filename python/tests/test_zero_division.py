@@ -6,6 +6,8 @@ from guppylang.std.builtins import output
 from guppylang.std.quantum import measure, x
 from hugr_qir.guppy_to_qir import guppy_to_qir_str
 
+from tests.unsupported_examples import expect_panic
+
 
 @guppy
 @no_type_check
@@ -26,8 +28,5 @@ def main() -> None:
 
 @pytest.mark.parametrize("validate_qir", [False, True])
 def test_zero_div(validate_qir: bool) -> None:  # noqa: FBT001
-    with pytest.raises(
-        Exception,
-        match=("Program always panics: Attempted division by 0"),
-    ):
+    with expect_panic("will", "Attempted division by 0"):
         guppy_to_qir_str(main, validate_qir=validate_qir)

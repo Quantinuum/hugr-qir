@@ -1,0 +1,10 @@
+HUGR-QIR compilation failed: The program may panic at runtime
+
+  --> guppy_examples/guppy-features/unsupported/panic-conditional-nat.py:13:25
+   |
+12 |     output("q", measure(qubit()).read())
+13 |     output("value", nat(get_current_shot() - 5))
+   |                         ^ Can panic with message: "is_to_u called on
+   |                           negative value"
+
+  H2 does not support runtime panics.

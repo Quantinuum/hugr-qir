@@ -1,0 +1,7 @@
+HUGR-QIR compilation failed: The program will panic at runtime
+
+  --> guppy_examples/guppy-features/unsupported/panic-unconditional.py:11:5
+   |
+10 |     output("q", measure(qubit()).read())
+11 |     panic("Required input is missing")
+   |     ^ Panics with error: "Required input is missing"

@@ -1,0 +1,11 @@
+HUGR-QIR compilation failed: The program will panic at runtime
+
+  --> guppy_examples/guppy-features/unsupported/illegal-hidden-borrow.py:9:8
+   |
+ 8 | def apply_subscript(qs: array[qubit, 10], i: int) -> None:
+ 9 |     cx(qs[0], qs[i])
+   |        ^ Panics with error: "Array element is already borrowed"
+   | ...
+14 |     qbs = array(qubit() for _ in range(10))
+15 |     apply_subscript(qbs, 0)
+   |     ^ Call leading to the reported panic.

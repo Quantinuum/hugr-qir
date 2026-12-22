@@ -1,1 +1,7 @@
-Compilation failed: Unsupported random operation: RandomFloat
+HUGR-QIR compilation failed: Unsupported random operation.
+
+  This call uses RandomFloat.
+
+  For source locations, regenerate the HUGR from Guppy with
+  `entrypoint.with_minimal_opt().compile(debug_mode=True)`, or pass
+  `debug_mode=True` to `guppy_to_qir_str` or `guppy_to_qir_bytes`.

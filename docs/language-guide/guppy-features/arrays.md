@@ -99,15 +99,15 @@ Source file: `guppy_examples/guppy-features/unsupported/array-runtime-index.py`
 
 ```{literalinclude} ../../../guppy_examples/guppy-features/unsupported/array-runtime-index.py
 :language: python
+:linenos:
 ```
 
 Here an RNG selects the qubit. The compiler cannot determine a fixed qubit for
 the `x` operation, so compilation fails.
 
-Expected error:
-
-```{literalinclude} ../../../python/tests/snapshots/unsupported/array-runtime-index.error
+```{literalinclude} ../../../python/tests/snapshots/unsupported/debug/array-runtime-index.error
 :language: text
+:caption: Expected diagnostic with Guppy debug information
 ```
 
 ## Array-backed collections
@@ -136,6 +136,12 @@ to the static operations required by H2 QIR.
 
 ```{literalinclude} ../../../guppy_examples/guppy-features/unsupported/collections-queue-runtime-state.py
 :language: python
+:linenos:
+```
+
+```{literalinclude} ../../../python/tests/snapshots/unsupported/debug/collections-queue-runtime-state.error
+:language: text
+:caption: The queue diagnostic identifies the user call and the standard library origin
 ```
 
 (priority-queues)=

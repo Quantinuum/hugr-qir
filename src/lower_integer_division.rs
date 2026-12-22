@@ -1,6 +1,7 @@
 //! LLVM rewrites for integer division operations not accepted by the downstream compiler.
 
 use crate::compilation_error::CompilationError;
+use crate::guppy_source_locations::SourceLocationId;
 use anyhow::{Result, anyhow};
 
 use crate::inkwell::IntPredicate;
@@ -13,7 +14,12 @@ use crate::inkwell::values::{BasicValueEnum, InstructionOpcode, InstructionValue
 pub(super) fn validate_no_zero_divisors(module: &Module) -> Result<()> {
     for division in integer_divisions(module) {
         if int_operand(division, 1)?.get_zero_extended_constant() == Some(0) {
-            return Err(CompilationError::new("Detected division by zero.").into());
+            return Err(CompilationError::new("Division by zero.")
+                .label(
+                    SourceLocationId::from_instruction(division),
+                    "The divisor is zero.",
+                )
+                .into());
         }
     }
     Ok(())
@@ -45,8 +51,13 @@ pub(super) fn validate_integer_division(module: &Module) -> Result<()> {
             .is_none()
         {
             return Err(CompilationError::new(
-                "A division or modulo operation required a divisor whose value could not be determined at compile time, this is unsupported."
-            ).into());
+                "Integer division and modulo require a constant divisor.",
+            )
+            .label(
+                SourceLocationId::from_instruction(division),
+                "The divisor must be known at compile time.",
+            )
+            .into());
         }
     }
     Ok(())
@@ -443,7 +454,7 @@ mod tests {
                 if divisor == "0" {
                     assert_eq!(
                         result.unwrap_err().to_string(),
-                        "Detected division by zero."
+                        "Division by zero.\n\n  The divisor is zero."
                     );
                 } else {
                     result.unwrap();
@@ -490,10 +501,17 @@ mod tests {
             if conditional {
                 assert_eq!(
                     error,
-                    "Program may panic: Attempted division by 0. Runtime panics are unsupported on H2."
+                    concat!(
+                        "The program may panic at runtime\n\n",
+                        "  Code can panic with message: \"Attempted division by 0\"\n\n",
+                        "  H2 does not support runtime panics."
+                    )
                 );
             } else {
-                assert_eq!(error, "Program always panics: Attempted division by 0");
+                assert_eq!(
+                    error,
+                    "The program will panic at runtime\n\n  Code can panic with message: \"Attempted division by 0\""
+                );
             }
         }
     }
@@ -597,7 +615,7 @@ mod tests {
         let error = lower_integer_division(&module).unwrap_err().to_string();
         assert_eq!(
             error,
-            "A division or modulo operation required a divisor whose value could not be determined at compile time, this is unsupported."
+            "Integer division and modulo require a constant divisor.\n\n  The divisor must be known at compile time."
         );
     }
 
@@ -625,7 +643,7 @@ mod tests {
         let error = lower_integer_division(&module).unwrap_err().to_string();
         assert_eq!(
             error,
-            "A division or modulo operation required a divisor whose value could not be determined at compile time, this is unsupported."
+            "Integer division and modulo require a constant divisor.\n\n  The divisor must be known at compile time."
         );
     }
 
@@ -731,7 +749,7 @@ mod tests {
         let error = lower_integer_division(&module).unwrap_err().to_string();
         assert_eq!(
             error,
-            "A division or modulo operation required a divisor whose value could not be determined at compile time, this is unsupported."
+            "Integer division and modulo require a constant divisor.\n\n  The divisor must be known at compile time."
         );
     }
 
@@ -759,7 +777,7 @@ mod tests {
         let error = lower_integer_division(&module).unwrap_err().to_string();
         assert_eq!(
             error,
-            "A division or modulo operation required a divisor whose value could not be determined at compile time, this is unsupported."
+            "Integer division and modulo require a constant divisor.\n\n  The divisor must be known at compile time."
         );
     }
 
@@ -770,6 +788,6 @@ mod tests {
         let module = signed_division_module(&context, 0, false);
 
         let error = lower_integer_division(&module).unwrap_err().to_string();
-        assert_eq!(error, "Detected division by zero.");
+        assert_eq!(error, "Division by zero.\n\n  The divisor is zero.");
     }
 }

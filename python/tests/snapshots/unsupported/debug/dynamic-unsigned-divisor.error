@@ -1,0 +1,7 @@
+HUGR-QIR compilation failed: Integer division and modulo require a constant divisor.
+
+  --> guppy_examples/guppy-features/unsupported/dynamic-unsigned-divisor.py:12:24
+   |
+11 |     divisor = nat(get_current_shot())
+12 |     output("quotient", nat(100) // divisor)
+   |                        ^ The divisor must be known at compile time.
