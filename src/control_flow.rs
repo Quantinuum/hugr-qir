@@ -110,8 +110,21 @@ fn cycle_error(
     max_loop_unroll: usize,
 ) -> CompilationError {
     let members = loop_members(successors, cycle[0]);
-    let cycle_blocks: HashSet<_> = cycle.iter().map(|&index| blocks[index]).collect();
-    let conditions = cycle.iter().filter_map(|&index| {
+
+    // The first DFS back edge may bypass the exit via a continue or an
+    // inlined helper. Include conditions on the other paths through the loop.
+    let mut indices = cycle.to_vec();
+    let mut loop_blocks: HashSet<_> = cycle.iter().map(|&i| blocks[i]).collect();
+    let mut cursor = 0;
+    while cursor < indices.len() {
+        for &next in &successors[indices[cursor]] {
+            if members[next] && loop_blocks.insert(blocks[next]) {
+                indices.push(next);
+            }
+        }
+        cursor += 1;
+    }
+    let conditions = indices.iter().filter_map(|&index| {
         let branch = blocks[index].get_terminator()?;
         let &[left, right] = successors[index].as_slice() else {
             return None;
@@ -123,7 +136,7 @@ fn cycle_error(
             return None;
         };
         let instruction = condition.as_instruction_value()?;
-        cycle_blocks
+        loop_blocks
             .contains(&instruction.get_parent()?)
             .then_some(())?;
         let location = SourceLocationId::from_instruction(instruction)

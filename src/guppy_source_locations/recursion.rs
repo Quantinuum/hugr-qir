@@ -53,18 +53,35 @@ pub(super) fn classify_cycle(hugr: &Hugr, error: &CompilationError) -> Option<Cy
     }) {
         return Some(Cycle::Loop);
     }
-    let sites: HashSet<_> = error.sites.iter().filter_map(|(id, _)| *id).collect();
-    if sites.is_empty() {
+    // A recursive helper may have been fully unrolled into a loop body.
+    // Match the exit and branch conditions before any repeated operations.
+    let mut anchors: HashMap<_, _> = error
+        .sites
+        .iter()
+        .filter_map(|(site, _)| site.map(|id| (id, None)))
+        .collect();
+    if anchors.is_empty() {
         return None;
     }
-    let mut matched = hugr.nodes().filter(|&node| {
-        SourceLocationId::from_node(hugr, node).is_some_and(|id| sites.contains(&id))
-    });
-    let anchor = matched
-        .clone()
-        .find(|&n| hugr.get_optype(n).is_call())
-        .or_else(|| matched.next())?;
-    if in_loop(hugr, anchor) {
+    for node in hugr.nodes() {
+        if let Some(site) = SourceLocationId::from_node(hugr, node)
+            && let Some(anchor) = anchors.get_mut(&site)
+            && (anchor.is_none() || hugr.get_optype(node).is_call())
+        {
+            *anchor = Some(node);
+        }
+    }
+    let mut matches = error
+        .sites
+        .iter()
+        .filter_map(|(site, label)| Some((site.and_then(|id| anchors[&id])?, label)));
+    let (anchor, _) = matches.next()?;
+    // LLVM can fuse a recursive back edge with an ordinary loop.
+    if in_loop(hugr, anchor)
+        || matches
+            .take_while(|(_, label)| **label != SiteLabel::RepeatedOperation)
+            .any(|(node, _)| in_loop(hugr, node))
+    {
         return Some(Cycle::Loop);
     }
     let start = successors(hugr.get_parent(anchor), |&n| hugr.get_parent(n))

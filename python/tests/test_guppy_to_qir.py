@@ -266,6 +266,30 @@ def test_loop_inside_recursive_function(tmp_path: Path) -> None:
     assert "Call cycle" not in message
 
 
+def test_loop_calling_bounded_recursion() -> None:
+    example = FEATURES / "supported/simple-recursion.py"
+    recursive_func = load_py_module_from_path("bounded", str(example)).recursive_func
+
+    @guppy
+    @no_type_check
+    def coin() -> bool:
+        return measure(qubit()).read()
+
+    @guppy
+    @no_type_check
+    def main() -> None:
+        q = qubit()
+        while coin():
+            recursive_func(q, 0)
+        output("q", measure(q).read())
+
+    message = compilation_failure(guppy_to_qir_str, main, debug_mode=True)
+    assert "The compiler could not unroll a loop." in message
+    assert "while coin():" in message
+    assert "^ Loop exit condition." in message
+    assert "Call cycle" not in message
+
+
 def test_long_call_cycle_limits_excerpts(tmp_path: Path) -> None:
     source = _copy_example(
         tmp_path,

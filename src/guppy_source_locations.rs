@@ -19,7 +19,7 @@ use hugr_core::metadata::{
 };
 use itertools::Itertools;
 
-use crate::compilation_error::CompilationError;
+use crate::compilation_error::{CompilationError, SiteLabel};
 use crate::inkwell::values::InstructionValue;
 
 const SOURCE_LOCATION_COLUMN: u32 = 1;
@@ -133,6 +133,18 @@ impl GuppySourceLocations {
     }
 
     fn retain_loop_lines(&self, error: &mut CompilationError) {
+        // Show where an inlined condition is called before unrelated body operations.
+        if let Some(&(Some(site), SiteLabel::LoopExitCondition)) = error.sites.first()
+            && let Some(condition) = self.locations.get(site.0)
+            && !condition.is_guppy_standard_library
+            && let Some(caller) = condition.call_site
+            && !matches!(error.sites.get(1), Some((_, SiteLabel::LoopExitCondition)))
+        {
+            error.sites.insert(
+                1,
+                (Some(caller), SiteLabel::Text("Called here.".to_owned())),
+            );
+        }
         let mut lines = BTreeSet::new();
         error.sites.retain_mut(|(site, _)| {
             let Some(location) = site.and_then(|id| self.locations.get(id.0)) else {
