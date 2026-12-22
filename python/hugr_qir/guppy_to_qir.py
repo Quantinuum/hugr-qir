@@ -2,7 +2,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from guppylang.defs import GuppyFunctionDefinition
-from hugr.debug_info import DICompileUnit
+from hugr.debug_info import DICompileUnit, DISubprogram
 from hugr.metadata import HugrDebugInfo
 from hugr.package import Package
 
@@ -27,8 +27,16 @@ def _compile_entrypoint(
         metadata = module[module.module_root].metadata
         metadata["hugr-qir.guppy_minimal_opt"] = True
         unit = metadata.get(HugrDebugInfo)
-        if isinstance(unit, DICompileUnit):
-            roots.update(Path(file).parent for file in unit.file_table)
+        if not isinstance(unit, DICompileUnit):
+            continue
+        for node in module.children(module.module_root):
+            record = module[node].metadata.get(HugrDebugInfo)
+            if not isinstance(record, DISubprogram):
+                continue
+            if 0 <= record.file < len(unit.file_table):
+                path = Path(unit.file_table[record.file])
+                if path.is_absolute():
+                    roots.add(path.parent)
     return package, sorted(roots)
 
 

@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import no_type_check
+from unittest.mock import patch
 
 import pytest
 from click.testing import CliRunner
@@ -106,20 +107,22 @@ def test_panic_diagnostics_across_apis(name: str) -> None:
     assert f"{heading}\n\n{body}" == debug
 
 
+def test_source_roots_exclude_compile_caller() -> None:
+    entry = _entrypoint(UNSUPPORTED / "panic-unconditional.py")
+    with patch("hugr_qir.guppy_to_qir.to_qir_str") as convert:
+        guppy_to_qir_str(entry, debug_mode=True)
+    assert convert.call_args.kwargs["source_roots"] == [UNSUPPORTED]
+
+
 @pytest.mark.parametrize("as_bytes", [False, True])
 def test_precompiled_locations_without_source_access(*, as_bytes: bool) -> None:
-    @guppy
-    @no_type_check
-    def single_file_panic() -> None:
-        output("q", measure(qubit()).read())
-        panic("single file panic")
-
-    package = single_file_panic.compile(debug_mode=True)
+    example = UNSUPPORTED / "panic-unconditional.py"
+    package = _entrypoint(example).compile(debug_mode=True)
     message = compilation_failure(
         hugr_to_qir, package.to_bytes() if as_bytes else package
     )
     assert "The program will panic at runtime" in message
-    assert f"At {__file__}:" in message
+    assert f"At {example}:" in message
     assert "-->" not in message
     assert "`debug_mode=True`" not in message
     assert GUPPY_SOURCE_WARNING not in message

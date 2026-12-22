@@ -169,14 +169,6 @@ impl GuppySourceLocations {
         let root = hugr.module_root();
         let unit = hugr.get_metadata::<CompileUnitRecord>(root)?;
         unit.check_kind().ok()?;
-        // A location inherits its filename from its enclosing function. HUGR
-        // inlining can change that function when the input spans multiple files.
-        let warn_about_inlining = unit.file_table.len() > 1
-            && hugr
-                .get_metadata_any(root, GUPPY_MINIMAL_OPT_KEY)
-                .and_then(|value| value.as_bool())
-                != Some(true);
-
         let mut diagnostic_hugr = hugr.clone();
         let mut locations = Vec::new();
         let mut location_ids = HashMap::new();
@@ -220,6 +212,21 @@ impl GuppySourceLocations {
             location.column = SOURCE_LOCATION_COLUMN as usize;
             diagnostic_hugr.set_metadata::<LocationRecord>(node, location);
         }
+        // Guppy records the script invoking compile() as the unit filename.
+        // Count it only when it also supplies source locations. Keep the other
+        // files because inlining may have removed their function records.
+        let mut source_files = unit
+            .file_table
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| *index != unit.filename)
+            .map(|(_, file)| file)
+            .chain(locations.iter().map(|location| &location.file));
+        let warn_about_inlining = hugr
+            .get_metadata_any(root, GUPPY_MINIMAL_OPT_KEY)
+            .and_then(|value| value.as_bool())
+            != Some(true)
+            && !source_files.all_equal();
         (!locations.is_empty()).then_some((
             diagnostic_hugr,
             Self {
