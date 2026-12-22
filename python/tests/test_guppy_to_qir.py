@@ -1,4 +1,3 @@
-from collections.abc import Callable
 from pathlib import Path
 from typing import no_type_check
 
@@ -15,7 +14,10 @@ from hugr_qir.hugr_to_qir import hugr_to_qir
 from hugr_qir.output import OutputFormat
 
 from tests.hugr_generation import GUPPY_EXAMPLES_DIR, load_py_module_from_path
+from tests.unsupported_examples import compilation_failure
 
+FEATURES = (GUPPY_EXAMPLES_DIR / "guppy-features").resolve()
+UNSUPPORTED = FEATURES / "unsupported"
 GUPPY_SOURCE_WARNING = "Warning: Guppy source locations may be inaccurate"
 
 
@@ -35,103 +37,92 @@ def main() -> None:
     output("0", b2)
 
 
-hugr_package = main.compile()
-qir = hugr_to_qir(hugr_package, output_format=OutputFormat.LLVM_IR)
-
-assert len(qir) > 10  # noqa: PLR2004
+def _entrypoint(path: Path) -> GuppyFunctionDefinition:
+    return load_py_module_from_path("guppy_diagnostic", str(path)).main
 
 
-def _convert_precompiled_guppy(
-    entrypoint: GuppyFunctionDefinition, *, debug_mode: bool = False
-) -> str:
-    package = (
-        entrypoint.with_minimal_opt().compile(debug_mode=True)
-        if debug_mode
-        else entrypoint.compile()
-    )
-    qir = hugr_to_qir(
-        package,
-        output_format=OutputFormat.LLVM_IR,
-        source_roots=[GUPPY_EXAMPLES_DIR.parent],
-    )
-    assert isinstance(qir, str)
-    return qir
+def _wrapper(example: Path) -> GuppyFunctionDefinition:
+    helper = _entrypoint(example)
+
+    @guppy
+    def wrapper() -> None:
+        helper()
+
+    return wrapper
+
+
+def _cli_failure(binary: Path, *roots: Path) -> str:
+    args = [str(binary)]
+    for root in roots:
+        args.extend(["--source-root", str(root)])
+    result = CliRunner().invoke(hugr_qir, args)
+    assert result.exit_code == 1, result.output
+    assert result.output.startswith("Error: HUGR-QIR compilation failed:")
+    return result.output
 
 
 @pytest.mark.parametrize(
-    "convert", [guppy_to_qir_str, guppy_to_qir_bytes, _convert_precompiled_guppy]
-)
-@pytest.mark.parametrize(
-    ("example_name", "message", "expression", "panic_annotation"),
+    ("name", "certainty", "expression", "annotation"),
     [
         (
             "panic-unconditional",
-            "The program will panic at runtime",
+            "will",
             "panic(",
             'Panics with error: "Required input is missing"',
         ),
         (
             "panic-conditional-nat",
-            "The program may panic at runtime",
+            "may",
             "nat(get_current_shot() - 5)",
             'Can panic with message: "is_to_u called on negative value"',
         ),
     ],
 )
-def test_debug_mode_reports_panic_in_another_file(
-    convert: Callable,
-    example_name: str,
-    message: str,
-    expression: str,
-    panic_annotation: str,
+def test_cross_file_panic(
+    name: str, certainty: str, expression: str, annotation: str
 ) -> None:
-    example = (
-        GUPPY_EXAMPLES_DIR / "guppy-features" / "unsupported" / f"{example_name}.py"
-    ).resolve()
-    panic_helper = load_py_module_from_path("guppy_panic_helper", str(example)).main
+    example = UNSUPPORTED / f"{name}.py"
+    entry = _wrapper(example)
+    message = compilation_failure(guppy_to_qir_str, entry, debug_mode=True)
+    assert f"The program {certainty} panic at runtime" in message
+    assert GUPPY_SOURCE_WARNING not in message
+    assert "`debug_mode=True`" not in message
+    lines = enumerate(example.read_text().splitlines(), 1)
+    number, line = next((i, line) for i, line in lines if expression in line)
+    assert f"{example}:{number}:" in message
+    assert f"{number} | {line}" in message
+    caller = message.split(f"  --> {__file__}:")[1].split("\n  --> ")[0]
+    assert " |         helper()\n" in caller
+    labels = " ".join(line.partition("|")[2].strip() for line in caller.splitlines())
+    assert f"^ {annotation}" in labels
 
-    @guppy
-    def calls_helper() -> None:
-        panic_helper()
 
-    with pytest.raises(ValueError, match=message) as normal_error:
-        convert(calls_helper)
-    assert str(example) not in str(normal_error.value)
-    assert "`debug_mode=True`" in str(normal_error.value)
-    assert "\n\n  For source locations," in str(normal_error.value)
-    assert "`entrypoint.with_minimal_opt().compile(debug_mode=True)`" in str(
-        normal_error.value
-    )
+@pytest.mark.parametrize("name", ["panic-unconditional", "panic-conditional-nat"])
+def test_panic_diagnostics_across_apis(name: str) -> None:
+    example = UNSUPPORTED / f"{name}.py"
+    entry = _wrapper(example)
+    normal = compilation_failure(guppy_to_qir_str, entry)
+    assert str(example) not in normal
+    assert "\n\n  For source locations," in normal
+    assert "`entrypoint.with_minimal_opt().compile(debug_mode=True)`" in normal
+    assert "`debug_mode=True`" in normal
+    assert compilation_failure(guppy_to_qir_bytes, entry) == normal
+    assert compilation_failure(hugr_to_qir, entry.compile()) == normal
 
-    with pytest.raises(ValueError, match=message) as debug_error:
-        convert(calls_helper, debug_mode=True)
-    panic_line = next(
-        line_no
-        for line_no, line in enumerate(example.read_text().splitlines(), start=1)
-        if expression in line
+    debug = compilation_failure(guppy_to_qir_str, entry, debug_mode=True)
+    assert debug.splitlines()[0] == normal.splitlines()[0]
+    assert compilation_failure(guppy_to_qir_bytes, entry, debug_mode=True) == debug
+    package = entry.with_minimal_opt().compile(debug_mode=True)
+    direct = compilation_failure(
+        hugr_to_qir, package, source_roots=[FEATURES, Path(__file__).parent]
     )
-    assert f"{example}:{panic_line}" in str(debug_error.value)
-    assert f"{panic_line} | {example.read_text().splitlines()[panic_line - 1]}" in str(
-        debug_error.value
-    )
-    caller_excerpt = next(
-        excerpt
-        for excerpt in str(debug_error.value).split("\n  --> ")[1:]
-        if excerpt.startswith(f"{__file__}:")
-    )
-    assert " |         panic_helper()\n" in caller_excerpt
-    labels = " ".join(
-        line.partition("|")[2].strip() for line in caller_excerpt.splitlines()
-    )
-    assert f"^ {panic_annotation}" in labels
-    assert "`debug_mode=True`" not in str(debug_error.value)
-    assert (GUPPY_SOURCE_WARNING in str(debug_error.value)) == (
-        convert is _convert_precompiled_guppy
-    )
+    heading, warning, body = direct.split("\n\n", 2)
+    assert GUPPY_SOURCE_WARNING in warning
+    assert f"{heading}\n\n{body}" == debug
 
 
 @pytest.mark.parametrize("as_bytes", [False, True])
-def test_direct_hugr_uses_single_file_debug_locations(*, as_bytes: bool) -> None:
+def test_precompiled_locations_without_source_access(*, as_bytes: bool) -> None:
     @guppy
     @no_type_check
     def single_file_panic() -> None:
@@ -139,98 +130,73 @@ def test_direct_hugr_uses_single_file_debug_locations(*, as_bytes: bool) -> None
         panic("single file panic")
 
     package = single_file_panic.compile(debug_mode=True)
-    with pytest.raises(ValueError, match="The program will panic at runtime") as error:
-        hugr_to_qir(package.to_bytes() if as_bytes else package)
-    assert f"At {__file__}:" in str(error.value)
-    assert "-->" not in str(error.value)
-    assert "`debug_mode=True`" not in str(error.value)
-    assert GUPPY_SOURCE_WARNING not in str(error.value)
+    message = compilation_failure(
+        hugr_to_qir, package.to_bytes() if as_bytes else package
+    )
+    assert "The program will panic at runtime" in message
+    assert f"At {__file__}:" in message
+    assert "-->" not in message
+    assert "`debug_mode=True`" not in message
+    assert GUPPY_SOURCE_WARNING not in message
 
 
-def test_hugr_cli_falls_back_when_source_is_missing(tmp_path: Path) -> None:
-    example = GUPPY_EXAMPLES_DIR / "guppy-features/unsupported/panic-unconditional.py"
-    source = tmp_path / example.name
-    source.write_text(example.read_text())
-    entrypoint = load_py_module_from_path("guppy_cli_panic", str(source)).main
-    package = entrypoint.with_minimal_opt().compile(debug_mode=True)
+def _copy_example(
+    tmp_path: Path, name: str, *, replace: tuple[str, str] | None = None
+) -> Path:
+    source = UNSUPPORTED / f"{name}.py"
+    text = source.read_text()
+    dest = tmp_path / source.name
+    dest.write_text(text.replace(*replace) if replace else text)
+    return dest
+
+
+def test_cli_source_access(tmp_path: Path) -> None:
+    source = _copy_example(tmp_path, "panic-unconditional")
     binary = tmp_path / "test.hugr"
-    binary.write_bytes(package.to_bytes())
-    for options in ([], ["--source-root", str(GUPPY_EXAMPLES_DIR)]):
-        result = CliRunner().invoke(hugr_qir, [str(binary), *options])
-        assert result.exit_code == 1
-        assert f"At {source}:11" in result.output
-        assert "measure(qubit())" not in result.output
-
-    args = [str(binary), "--source-root", str(tmp_path)]
-
-    with_source = CliRunner().invoke(hugr_qir, args)
-    assert with_source.exit_code == 1, with_source.output
-    assert with_source.output.startswith(
+    binary.write_bytes(
+        _entrypoint(source).with_minimal_opt().compile(debug_mode=True).to_bytes()
+    )
+    fallback = _cli_failure(binary)
+    assert fallback.startswith(
         "Error: HUGR-QIR compilation failed: The program will panic at runtime\n"
     )
-    expected_excerpt = (
+    assert (
+        f'At {source}:11\n    Code can panic with message: "Required input is missing"'
+        in fallback
+    )
+    assert "-->" not in fallback
+    assert "measure(qubit())" not in fallback
+    assert _cli_failure(binary, FEATURES) == fallback
+
+    excerpt = (
         f"  --> {source}:11:5\n"
         "   |\n"
         '10 |     output("q", measure(qubit()).read())\n'
         '11 |     panic("Required input is missing")\n'
         '   |     ^ Panics with error: "Required input is missing"'
     )
-    assert expected_excerpt in with_source.output
-
+    assert excerpt in _cli_failure(binary, FEATURES, tmp_path)
     source.unlink()
-    without_source = CliRunner().invoke(hugr_qir, args)
-    assert without_source.exit_code == 1, without_source.output
-    assert (
-        f'At {source}:11\n    Code can panic with message: "Required input is missing"'
-        in (without_source.output)
-    )
-    assert "\n  --> " not in without_source.output
+    assert _cli_failure(binary, tmp_path) == fallback
 
 
-@pytest.mark.parametrize("use_cli", [False, True])
-def test_reports_source_locations_with_default_guppy_optimization(
-    tmp_path: Path, *, use_cli: bool
-) -> None:
-    example = (
-        GUPPY_EXAMPLES_DIR / "guppy-features" / "unsupported" / "panic-unconditional.py"
-    ).resolve()
-    panic_helper = load_py_module_from_path("guppy_panic_helper", str(example)).main
-
-    @guppy
-    def calls_helper() -> None:
-        panic_helper()
-
-    package = calls_helper.compile(debug_mode=True)
-    if use_cli:
-        binary = tmp_path / "test.hugr"
-        binary.write_bytes(package.to_bytes())
-        result = CliRunner().invoke(hugr_qir, [str(binary)])
-        assert result.exit_code == 1, result.output
-        message = result.output
-    else:
-        with pytest.raises(
-            ValueError, match="The program will panic at runtime"
-        ) as error:
-            hugr_to_qir(package)
-        message = str(error.value)
-
-    assert "HUGR-QIR compilation failed: The program will panic at runtime" in message
+def test_default_optimization_warning(tmp_path: Path) -> None:
+    package = _wrapper(UNSUPPORTED / "panic-unconditional.py").compile(debug_mode=True)
+    message = compilation_failure(hugr_to_qir, package)
+    assert "The program will panic at runtime" in message
     assert "Required input is missing" in message
     assert GUPPY_SOURCE_WARNING in message
     assert "`with_minimal_opt()`" in message
+    binary = tmp_path / "test.hugr"
+    binary.write_bytes(package.to_bytes())
+    assert _cli_failure(binary) == f"Error: {message}\n"
 
 
 def test_nested_library_error_points_to_the_user_expression() -> None:
-    example = GUPPY_EXAMPLES_DIR / "guppy-features/unsupported/runtime-divisor.py"
-    divide = load_py_module_from_path("guppy_divide", str(example.resolve())).main
-
-    @guppy
-    def wrapper() -> None:
-        divide()
-
-    with pytest.raises(ValueError, match="require a constant divisor") as error:
-        guppy_to_qir_str(wrapper, debug_mode=True)
-    assert "shot // random" in str(error.value)
+    entry = _wrapper(UNSUPPORTED / "runtime-divisor.py")
+    message = compilation_failure(guppy_to_qir_str, entry, debug_mode=True)
+    assert "require a constant divisor" in message
+    assert "shot // random" in message
 
 
 def test_debug_mode_omits_location_for_merged_panics() -> None:
@@ -246,9 +212,7 @@ def test_debug_mode_omits_location_for_merged_panics() -> None:
         else:
             panic("same panic")
 
-    with pytest.raises(ValueError, match="The program will panic at runtime") as error:
-        guppy_to_qir_str(merged_panics, debug_mode=True)
-    assert str(error.value) == (
+    assert compilation_failure(guppy_to_qir_str, merged_panics, debug_mode=True) == (
         "HUGR-QIR compilation failed: The program will panic at runtime\n\n"
         '  Code can panic with message: "same panic"'
     )
@@ -257,24 +221,25 @@ def test_debug_mode_omits_location_for_merged_panics() -> None:
 def test_panic_omits_call_site_when_multiple_calls_share_the_panic_location(
     tmp_path: Path,
 ) -> None:
-    example = GUPPY_EXAMPLES_DIR / "guppy-features/unsupported/illegal-hidden-borrow.py"
-    source = tmp_path / example.name
-    source.write_text(
-        example.read_text().replace(
+    source = _copy_example(
+        tmp_path,
+        "illegal-hidden-borrow",
+        replace=(
             "    apply_subscript(qbs, 0)\n",
             "    apply_subscript(qbs, 1)\n    apply_subscript(qbs, 0)\n",
-        )
+        ),
     )
-    entrypoint = load_py_module_from_path("guppy_borrow_call_sites", str(source)).main
+    entrypoint = _entrypoint(source)
 
-    with pytest.raises(ValueError, match="The program will panic at runtime") as error:
-        guppy_to_qir_str(entrypoint, debug_mode=True)
-    diagnostic = str(error.value)
+    diagnostic = compilation_failure(guppy_to_qir_str, entrypoint, debug_mode=True)
+    assert "The program will panic at runtime" in diagnostic
     assert 'Panics with error: "Array element is already borrowed"' in diagnostic
     assert "Call leading to the reported panic." not in diagnostic
 
 
 def test_debug_mode_compiles_valid_qir() -> None:
+    ir = hugr_to_qir(main.compile(), output_format=OutputFormat.LLVM_IR)
+    assert len(ir) > 10  # noqa: PLR2004
     ir = guppy_to_qir_str(main, debug_mode=True)
     assert "!dbg" not in ir
     assert "!llvm.dbg.cu" not in ir
@@ -287,69 +252,22 @@ def test_debug_mode_locates_duplicate_output_after_unrolling() -> None:
         for _ in range(2):
             output("repeated", measure(qubit()).read())
 
-    with pytest.raises(
-        ValueError, match=r'Output tag "repeated" is repeated after optimization'
-    ) as error:
-        guppy_to_qir_str(repeated_output, debug_mode=True)
-    assert str(error.value).count(f"\n  --> {__file__}:") == 1
+    message = compilation_failure(guppy_to_qir_str, repeated_output, debug_mode=True)
+    assert 'Output tag "repeated" is repeated after optimization' in message
+    assert message.count(f"\n  --> {__file__}:") == 1
 
 
-@pytest.mark.parametrize(
-    ("example_path", "limit", "message", "expression"),
-    [
-        (
-            "unsupported/tag-duplicates",
-            800,
-            "Output tags must be unique",
-            'output("duplicated"',
-        ),
-        (
-            "unsupported/runtime-divisor",
-            800,
-            "require a constant divisor",
-            "shot // random",
-        ),
-        (
-            "unsupported/rng-random-advance",
-            800,
-            "Unsupported random operation",
-            "r.random_advance",
-        ),
-        (
-            "unsupported/non-qubit-barrier",
-            800,
-            "H2 barriers accept only qubits",
-            "barrier(qbs, 9)",
-        ),
-        (
-            "unsupported/non-unrollable-loops",
-            800,
-            "The compiler could not unroll a loop or recursion cycle",
-            "if not measure",
-        ),
-        ("supported/unrollable-loops", 2, "limit of 2", "if i % 2 == 0"),
-    ],
-)
-def test_debug_mode_locates_compilation_errors(
-    example_path: str, limit: int, message: str, expression: str
-) -> None:
-    example = (GUPPY_EXAMPLES_DIR / "guppy-features" / f"{example_path}.py").resolve()
-    entrypoint = load_py_module_from_path("guppy_debug_diagnostic", str(example)).main
-    lines = [
-        line_no
-        for line_no, line in enumerate(example.read_text().splitlines(), start=1)
-        if expression in line
-    ]
-    assert lines
-
-    with pytest.raises(ValueError, match=message) as normal_error:
-        guppy_to_qir_str(entrypoint, max_loop_unroll=limit)
-    assert str(example) not in str(normal_error.value)
-    assert "`debug_mode=True`" in str(normal_error.value)
-
-    with pytest.raises(ValueError, match=message) as debug_error:
-        guppy_to_qir_str(entrypoint, debug_mode=True, max_loop_unroll=limit)
-    assert "`debug_mode=True`" not in str(debug_error.value)
-    for line_no in lines:
-        assert f"{line_no} |" in str(debug_error.value)
-    assert f"  --> {example}:" in str(debug_error.value)
+def test_custom_unroll_limit() -> None:
+    example = FEATURES / "supported/unrollable-loops.py"
+    entry = _entrypoint(example)
+    normal = compilation_failure(guppy_to_qir_str, entry, max_loop_unroll=2)
+    debug = compilation_failure(
+        guppy_to_qir_str, entry, debug_mode=True, max_loop_unroll=2
+    )
+    assert "limit of 2" in normal
+    assert "limit of 2" in debug
+    assert "`debug_mode=True`" in normal
+    assert "`debug_mode=True`" not in debug
+    assert str(example) not in normal
+    assert f"  --> {example}:" in debug
+    assert "13 |         if i % 2 == 0:" in debug
