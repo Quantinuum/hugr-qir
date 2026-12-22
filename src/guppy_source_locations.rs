@@ -256,11 +256,24 @@ impl GuppySourceLocations {
                 continue;
             };
             let origin = origin.unwrap_or(nearest_call);
-            let call_site = call_sites.last().unwrap_or(nearest_call);
-            let (Some(origin_location), Some(caller_location)) = (
-                self.locations.get(origin.0),
-                self.locations.get(call_site.0),
-            ) else {
+            let Some(origin_location) = self.locations.get(origin.0) else {
+                continue;
+            };
+            // A library implementation can span several frames. Attribute it to
+            // the expression that called the library, even inside a user helper.
+            let call_site = if origin_location.is_guppy_standard_library {
+                std::iter::once(nearest_call).chain(call_sites).find(|id| {
+                    self.locations
+                        .get(id.0)
+                        .is_some_and(|loc| !loc.is_guppy_standard_library)
+                })
+            } else {
+                Some(call_sites.last().unwrap_or(nearest_call))
+            };
+            let Some(call_site) = call_site else {
+                continue;
+            };
+            let Some(caller_location) = self.locations.get(call_site.0) else {
                 continue;
             };
             if origin_location.file == caller_location.file {

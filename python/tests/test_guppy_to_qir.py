@@ -220,6 +220,19 @@ def test_reports_source_locations_with_default_guppy_optimization(
     assert "`with_minimal_opt()`" in message
 
 
+def test_nested_library_error_points_to_the_user_expression() -> None:
+    example = GUPPY_EXAMPLES_DIR / "guppy-features/unsupported/runtime-divisor.py"
+    divide = load_py_module_from_path("guppy_divide", str(example.resolve())).main
+
+    @guppy
+    def wrapper() -> None:
+        divide()
+
+    with pytest.raises(ValueError, match="require a constant divisor") as error:
+        guppy_to_qir_str(wrapper, debug_mode=True)
+    assert "shot // random" in str(error.value)
+
+
 def test_debug_mode_omits_location_for_merged_panics() -> None:
     @guppy
     @no_type_check
