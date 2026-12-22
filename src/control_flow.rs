@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use anyhow::Result;
 use itertools::Itertools;
 
-use crate::compilation_error::{CompilationError, DiagnosticKind};
+use crate::compilation_error::{CompilationError, SiteLabel};
 use crate::guppy_source_locations::SourceLocationId;
 use crate::inkwell::{
     basic_block::BasicBlock,
@@ -47,10 +47,8 @@ impl<'ctx> CycleFreeControlFlowGraph<'ctx> {
         let (reachable, order) = if blocks.is_empty() {
             (vec![false], Vec::new())
         } else {
-            reachable_topological_order(&successors).map_err(|cycle| {
-                let cycle_blocks = cycle.into_iter().map(|index| blocks[index]).collect_vec();
-                cycle_error(&cycle_blocks, max_loop_unroll)
-            })?
+            reachable_topological_order(&successors)
+                .map_err(|cycle| cycle_error(&blocks, &successors, &cycle, max_loop_unroll))?
         };
         Ok(Self {
             blocks,
@@ -73,39 +71,83 @@ impl<'ctx> CycleFreeControlFlowGraph<'ctx> {
     }
 }
 
-fn cycle_error(blocks: &[BasicBlock<'_>], max_loop_unroll: usize) -> CompilationError {
-    let members: HashSet<_> = blocks.iter().copied().collect();
-    let conditions = blocks.iter().filter_map(|block| {
-        let branch = block.get_terminator()?;
-        if branch.get_opcode() != InstructionOpcode::Br || branch.get_num_operands() != 3 {
+// A branch can leave the DFS path and still rejoin the loop. Walk backwards
+// from the header, excluding blocks reachable before entering it so a path
+// through an enclosing loop doesn't count as another iteration.
+fn loop_members(successors: &[Vec<usize>], header: usize) -> Vec<bool> {
+    let mut outside = vec![false; successors.len()];
+    let mut pending = vec![0];
+    while let Some(block) = pending.pop() {
+        if block != header && !outside[block] {
+            outside[block] = true;
+            pending.extend(&successors[block]);
+        }
+    }
+
+    let mut predecessors = vec![Vec::new(); successors.len()];
+    for (block, targets) in successors.iter().enumerate() {
+        if !outside[block] {
+            for &target in targets {
+                predecessors[target].push(block);
+            }
+        }
+    }
+    let mut members = vec![false; successors.len()];
+    pending.push(header);
+    while let Some(block) = pending.pop() {
+        if !members[block] {
+            members[block] = true;
+            pending.extend(&predecessors[block]);
+        }
+    }
+    members
+}
+
+fn cycle_error(
+    blocks: &[BasicBlock<'_>],
+    successors: &[Vec<usize>],
+    cycle: &[usize],
+    max_loop_unroll: usize,
+) -> CompilationError {
+    let members = loop_members(successors, cycle[0]);
+    let cycle_blocks: HashSet<_> = cycle.iter().map(|&index| blocks[index]).collect();
+    let conditions = cycle.iter().filter_map(|&index| {
+        let branch = blocks[index].get_terminator()?;
+        let &[left, right] = successors[index].as_slice() else {
+            return None;
+        };
+        if branch.get_opcode() != InstructionOpcode::Br {
             return None;
         }
         let Operand::Value(condition) = branch.get_operand(0)? else {
             return None;
         };
         let instruction = condition.as_instruction_value()?;
-        members.contains(&instruction.get_parent()?).then_some(())?;
-        SourceLocationId::from_instruction(instruction)
-            .or_else(|| SourceLocationId::from_instruction(branch))
+        cycle_blocks
+            .contains(&instruction.get_parent()?)
+            .then_some(())?;
+        let location = SourceLocationId::from_instruction(instruction)
+            .or_else(|| SourceLocationId::from_instruction(branch))?;
+        let label = if members[left] != members[right] {
+            SiteLabel::LoopExitCondition
+        } else {
+            SiteLabel::BranchCondition
+        };
+        Some((location, label))
     });
-    let operations = blocks
+    let (exits, branches): (Vec<_>, Vec<_>) =
+        conditions.partition(|(_, label)| *label == SiteLabel::LoopExitCondition);
+    let operations = cycle
         .iter()
-        .flat_map(|block| block.get_instructions())
-        .filter_map(SourceLocationId::from_instruction);
-    let sites = conditions
-        .map(|id| (id, "Branch condition."))
-        .chain(operations.map(|id| (id, "Repeated operation.")))
-        .unique_by(|(id, _)| *id)
-        .map(|(id, label)| (Some(id), label.to_owned()));
-    let mut error = CompilationError::new(
-        "The compiler could not unroll a loop or recursion cycle.",
-    )
-    .with_labels(sites)
-    .note(format!(
-        "The iteration count is unknown at compile time or exceeds the limit of {max_loop_unroll}."
-    ));
-    error.kind = DiagnosticKind::Cycle;
-    error
+        .flat_map(|&index| blocks[index].get_instructions())
+        .filter_map(SourceLocationId::from_instruction)
+        .map(|id| (id, SiteLabel::RepeatedOperation));
+    let sites = exits
+        .into_iter()
+        .chain(branches)
+        .chain(operations)
+        .unique_by(|(id, _)| *id);
+    CompilationError::cycle(max_loop_unroll, sites)
 }
 
 fn reachable_topological_order(
@@ -175,6 +217,16 @@ fn required_blocks(successors: &[Vec<usize>], order: &[usize], exit: usize) -> V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inner_loop_includes_both_branch_arms_but_excludes_outer_loop() {
+        // Both 2 and 3 rejoin at 4. Going through 0 starts a new outer iteration.
+        let successors = vec![vec![1], vec![2, 3], vec![4], vec![4], vec![1, 0]];
+        assert_eq!(
+            loop_members(&successors, 1),
+            [false, true, true, true, true]
+        );
+    }
 
     fn reaches_exit(successors: &[Vec<usize>], skip: Option<usize>) -> bool {
         let mut visited = vec![false; successors.len()];

@@ -6,7 +6,7 @@ HUGR-QIR compilation failed: The compiler could not unroll recursion.
    |
 13 |     q_temp = qubit()
 14 |     if measure(q_temp).read():
-   |        ^ Branch condition.
+   |        ^ Recursion condition.
 15 |         return recursive_func(q)
    |                ^ Recursive call.
 

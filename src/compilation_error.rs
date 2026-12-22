@@ -22,6 +22,10 @@ pub(crate) enum DiagnosticKind {
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum SiteLabel {
+    LoopExitCondition,
+    BranchCondition,
+    RecursionCondition,
+    RepeatedOperation,
     PanicMessage(String),
     Text(String),
 }
@@ -33,6 +37,10 @@ impl SiteLabel {
 
     pub(crate) fn text(&self, excerpt: Option<DiagnosticKind>) -> String {
         match self {
+            Self::LoopExitCondition => "Loop exit condition.".to_owned(),
+            Self::BranchCondition => "Branch condition.".to_owned(),
+            Self::RecursionCondition => "Recursion condition.".to_owned(),
+            Self::RepeatedOperation => "Repeated operation.".to_owned(),
             Self::Text(text) => text.clone(),
             Self::PanicMessage(message) => match excerpt {
                 Some(DiagnosticKind::InevitablePanicSite) => {
@@ -67,6 +75,20 @@ impl CompilationError {
             has_source_site: false,
             kind: DiagnosticKind::Restriction,
         }
+    }
+
+    pub(crate) fn cycle(
+        max_loop_unroll: usize,
+        sites: impl Iterator<Item = (SourceLocationId, SiteLabel)>,
+    ) -> Self {
+        let mut error = Self::new("The compiler could not unroll a loop or recursion cycle.")
+            .note(format!(
+                "The iteration count is unknown at compile time or exceeds the limit of {max_loop_unroll}."
+            ));
+        error.kind = DiagnosticKind::Cycle;
+        error.has_source_site = true;
+        error.sites = sites.map(|(id, label)| (Some(id), label)).collect();
+        error
     }
 
     pub(crate) fn panic(

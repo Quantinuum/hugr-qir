@@ -137,11 +137,12 @@ impl GuppySourceLocations {
             &format!("Call cycle: {}", names.join(" → ")),
         );
 
-        if chain.len() == 1 {
-            error.sites.truncate(1);
-            error.sites.retain(|(site, _)| *site != Some(chain[0].site));
-        } else {
-            error.sites.clear();
+        let mut sites = Vec::new();
+        if chain.len() < 2 * SIDE
+            && let Some(&(Some(site), SiteLabel::LoopExitCondition)) = error.sites.first()
+            && !chain.iter().any(|call| call.site == site)
+        {
+            sites.push((Some(site), SiteLabel::RecursionCondition));
         }
         for (i, call) in chain.iter().enumerate() {
             if i >= SIDE && i + SIDE < chain.len() {
@@ -153,7 +154,8 @@ impl GuppySourceLocations {
             } else {
                 format!("{} calls {callee}.", call.caller)
             };
-            error.sites.push((Some(call.site), SiteLabel::Text(label)));
+            sites.push((Some(call.site), SiteLabel::Text(label)));
         }
+        error.sites = sites;
     }
 }

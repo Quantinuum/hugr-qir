@@ -245,9 +245,10 @@ def test_custom_unroll_limit() -> None:
     assert "`debug_mode=True`" not in debug
     assert str(example) not in normal
     assert f"  --> {example}:" in debug
-    assert "13 |         if i % 2 == 0:" in debug
-    assert "17 |         if i == 0:" in debug
-    assert debug.count("^ Branch condition.") == 2  # noqa: PLR2004
+    branch, exit_condition = debug.split("17 |         if i == 0:")
+    assert "13 |         if i % 2 == 0:" in branch
+    assert "^ Branch condition." in branch
+    assert "^ Loop exit condition." in exit_condition
 
 
 def test_loop_inside_recursive_function(tmp_path: Path) -> None:
@@ -260,6 +261,7 @@ def test_loop_inside_recursive_function(tmp_path: Path) -> None:
         guppy_to_qir_str, _entrypoint(source), debug_mode=True
     )
     assert "while measure(qubit()).read():" in message
+    assert "^ Loop exit condition." in message
     assert "Call cycle" not in message
 
 

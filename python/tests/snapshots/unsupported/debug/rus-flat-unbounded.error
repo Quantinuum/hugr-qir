@@ -8,6 +8,6 @@ HUGR-QIR compilation failed: The compiler could not unroll a loop or recursion c
    | ...
 22 |         toffoli(a, b, q)
 23 |         if not (measure(h(a)).read() | measure(h(b)).read()):
-   |                 ^ Branch condition.
+   |                 ^ Loop exit condition.
 
   The iteration count is unknown at compile time or exceeds the limit of 800.
