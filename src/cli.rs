@@ -19,6 +19,21 @@ use crate::target::CompileTarget;
 use hugr_cli::CliError;
 use inkwell::OptimizationLevel;
 /// Main command line interface
+///
+/// # Examples
+///
+/// Set the compilation target, optimization level, and output format programmatically.
+///
+/// ```
+/// use clap::Parser;
+/// use hugr_qir::{Cli, CliOptimizationLevel, CompileTarget, OutputFormat};
+///
+/// let mut cli = Cli::try_parse_from(["hugr-qir"])?;
+/// cli.target = Some(CompileTarget::Native);
+/// cli.optimization_level = Some(CliOptimizationLevel::Default);
+/// cli.output_format = Some(OutputFormat::LlvmIr);
+/// # Ok::<(), clap::Error>(())
+/// ```
 #[derive(Parser, Debug)]
 #[clap(author, version, about, long_about = None)]
 pub struct Cli {

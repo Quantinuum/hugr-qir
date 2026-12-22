@@ -13,7 +13,7 @@ use tket::hugr::{HugrView, Node};
 use tket_qsystem::extension::utils::UtilsOp;
 
 /// Codegen extension for `tket_qsystem` `utils` extension.
-pub struct UtilsCodegenExtension;
+pub(crate) struct UtilsCodegenExtension;
 
 impl CodegenExtension for UtilsCodegenExtension {
     fn add_extension<'a, H: HugrView<Node = Node> + 'a>(

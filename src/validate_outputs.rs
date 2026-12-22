@@ -17,7 +17,7 @@ use crate::inkwell::{
 };
 use crate::llvm_unroll::ensure_no_loops;
 
-pub(crate) fn hugr_output_tags(
+pub(super) fn hugr_output_tags(
     hugr: &impl HugrView<Node = Node>,
 ) -> impl Iterator<Item = (Node, String)> {
     hugr.nodes().filter_map(|node| {
@@ -26,14 +26,14 @@ pub(crate) fn hugr_output_tags(
     })
 }
 
-pub(crate) struct RequiredOperationsCheck {
+pub(super) struct RequiredOperationsCheck {
     has_output: bool,
     has_measurement: bool,
 }
 
 impl RequiredOperationsCheck {
     /// Require recorded values and a quantum measurement in the optimized program.
-    pub fn validate_required(self) -> Result<()> {
+    pub(super) fn validate_required(self) -> Result<()> {
         if !self.has_output {
             return Err(
                 CompilationError::new("The program records no output values.")
@@ -157,7 +157,7 @@ fn conditional_tag_label(tag: &str) -> String {
 /// every returning path. A user tag cannot be shared by scalar and array outputs.
 /// Remove unreachable recording calls so output sinking cannot make them live.
 /// Reject reachable loops. This must run before output-call sinking.
-pub(crate) fn validate_outputs(
+pub(super) fn validate_outputs(
     module: &Module,
     max_loop_unroll: usize,
     source_hugr: Option<&Hugr>,

@@ -18,7 +18,7 @@ use tket_qsystem::extension::random::{self, CONTEXT_TYPE_NAME, RandomOp};
 use crate::compilation_error::CompilationError;
 
 /// Codegen extension for `tket.qsystem.random` extension.
-pub struct RandomCodegenExtension;
+pub(crate) struct RandomCodegenExtension;
 
 impl CodegenExtension for RandomCodegenExtension {
     fn add_extension<'a, H: HugrView<Node = Node> + 'a>(

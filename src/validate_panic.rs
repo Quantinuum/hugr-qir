@@ -13,11 +13,11 @@ use crate::inkwell::values::{BasicValueEnum, CallSiteValue, InstructionValue, Op
 /// Reject abort calls, reporting whether all control-flow paths lead to a panic.
 /// Messages are recovered from the HUGR runtime's preceding printf call. When
 /// optimization removed the message, report that explicitly rather than guessing.
-pub fn validate_no_panic(module: &Module) -> Result<()> {
+pub(super) fn validate_no_panic(module: &Module) -> Result<()> {
     validate_no_panic_with_source(module, |_| None)
 }
 
-pub(crate) fn validate_no_panic_with_source<'c>(
+pub(super) fn validate_no_panic_with_source<'c>(
     module: &Module<'c>,
     source_location: impl Fn(InstructionValue<'c>) -> Option<SourceLocationId>,
 ) -> Result<()> {

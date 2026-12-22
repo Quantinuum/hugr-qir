@@ -26,27 +26,25 @@ use inkwell::values::UnnamedAddress;
 use inkwell::values::{CallSiteValue, FunctionValue, InstructionValue, PointerValue};
 use qir::{QUBIT_ALLOCATE, QirCodegenExtension, QirPreludeCodegen};
 use rotation::RotationCodegenExtension;
-use target::CompileTarget;
 use tket::passes::{
     BorrowSquashPass, ComposablePass, ConstantFoldPass, DeadCodeElimPass, NormalizeCFGPass,
     PassScope, RemoveDeadFuncsPass, WithScope, composable::Preserve,
 };
-pub mod cli;
-pub mod compilation_error;
+mod cli;
+mod compilation_error;
 mod control_flow;
-pub mod devirtualize;
+mod devirtualize;
 mod guppy_source_locations;
-pub mod known_nonnegative;
+mod known_nonnegative;
 mod llvm_unroll;
-pub mod lower_integer_division;
+mod lower_integer_division;
 mod lower_ssa_vars;
-pub mod qir;
-pub mod target;
-pub mod validate_outputs;
-pub mod validate_panic;
+mod qir;
+mod target;
+mod validate_outputs;
+mod validate_panic;
 
-use crate::cli::CliOptimizationLevel;
-use crate::compilation_error::{CompilationError, DiagnosticKind};
+use crate::compilation_error::DiagnosticKind;
 use crate::devirtualize::DevirtualizeDirectCallsPass;
 use crate::guppy_source_locations::{
     GUPPY_DEBUG_HINT, GuppySourceLocations, SourceLocationId, is_guppy_without_debug_info,
@@ -72,6 +70,10 @@ use itertools::Itertools;
 use tket::passes::inline_funcs::inline_acyclic_scoped;
 use tket_qsystem::QSystemPlatform;
 
+pub use cli::{Cli, CliOptimizationLevel, OutputFormat};
+pub use compilation_error::{COMPILATION_FAILURE_HEADING, CompilationError};
+pub use target::CompileTarget;
+
 #[cfg(feature = "py")]
 mod py;
 
@@ -83,7 +85,7 @@ const VERSION_TEST_OVERRIDE_VALUE: &str = "X.Y.Z";
 pub const DEFAULT_MAX_LOOP_UNROLL: usize = 800;
 
 // TODO this was copy pasted, ideally it would live in tket-qsystem
-pub mod rotation;
+mod rotation;
 
 #[non_exhaustive]
 pub struct CompileArgs {

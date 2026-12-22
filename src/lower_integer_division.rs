@@ -11,7 +11,7 @@ use crate::inkwell::values::{BasicValueEnum, InstructionOpcode, InstructionValue
 
 /// Reject literal-zero divisors before optimization can fold them to poison.
 /// Nonconstant operands must be allowed here: optimization can make them static.
-pub fn validate_no_zero_divisors(module: &Module) -> Result<()> {
+pub(super) fn validate_no_zero_divisors(module: &Module) -> Result<()> {
     for division in integer_divisions(module) {
         if int_operand(division, 1)?.get_zero_extended_constant() == Some(0) {
             return Err(CompilationError::new("Division by zero.")
@@ -43,7 +43,7 @@ fn integer_divisions<'ctx>(module: &Module<'ctx>) -> Vec<InstructionValue<'ctx>>
 }
 
 /// Check final divisor operands after optimization has exposed static values.
-pub fn validate_integer_division(module: &Module) -> Result<()> {
+pub(super) fn validate_integer_division(module: &Module) -> Result<()> {
     validate_no_zero_divisors(module)?;
     for division in integer_divisions(module) {
         if int_operand(division, 1)?
@@ -77,7 +77,7 @@ pub fn validate_integer_division(module: &Module) -> Result<()> {
 ///
 /// The lower compiler stack for H2 accepts `udiv` only when its divisor is
 /// constant. A non-constant divisor is rejected here with a targeted error.
-pub fn lower_integer_division(module: &Module) -> Result<usize> {
+pub(super) fn lower_integer_division(module: &Module) -> Result<usize> {
     // Validate before mutating the module so a failure cannot leave it partially lowered.
     validate_integer_division(module)?;
     let divisions = integer_divisions(module);

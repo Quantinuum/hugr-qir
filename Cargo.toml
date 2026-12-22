@@ -18,7 +18,7 @@ hugr = { version = "0.31.1", features = ["llvm"] }
 hugr-cli = "0.31.1"
 hugr-core = "0.31.1"
 hugr-llvm = { version = "0.31.1", features = ["test-utils"] }
-itertools = "0.15.0"
+itertools = "0.16.0"
 lazy_static = "1.5.0"
 pyo3 = { version = "0.30", features = [
     "abi3-py310",

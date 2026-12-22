@@ -4,8 +4,7 @@ use anyhow::Result;
 use clap::Parser as _;
 use clap_verbosity_flag::log::Level;
 use hugr::llvm::inkwell;
-use hugr_qir::cli::Cli;
-use hugr_qir::compilation_error::{COMPILATION_FAILURE_HEADING, CompilationError};
+use hugr_qir::{COMPILATION_FAILURE_HEADING, Cli, CompilationError};
 
 fn main_impl(mut args: Cli) -> Result<()> {
     let context = inkwell::context::Context::create();
