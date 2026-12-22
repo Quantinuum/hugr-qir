@@ -1,9 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
-use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
+use cap_std::ambient_authority;
+#[cfg(unix)]
+use cap_std::fs::OpenOptionsExt;
+use cap_std::fs::{Dir, OpenOptions};
 use itertools::Itertools;
 use unicode_width::UnicodeWidthStr;
 
@@ -115,13 +118,19 @@ impl GuppySourceLocations {
                 GUPPY_SOURCE_WARNING,
             );
         }
+        let roots = source_roots
+            .iter()
+            .filter_map(|root| {
+                let path = std::path::absolute(root).ok()?;
+                let dir = Dir::open_ambient_dir(&path, ambient_authority()).ok()?;
+                Some((path, dir))
+            })
+            .collect_vec();
         for (file, positions) in &excerpts.into_iter().chunk_by(|&((file, _), _)| file) {
             let mut positions: BTreeMap<_, _> = positions
                 .map(|((_, line), columns)| (line, columns))
                 .collect();
-            if let Some(source) =
-                read_source(Path::new(file), self.directory.as_deref(), source_roots)
-            {
+            if let Some(source) = read_source(Path::new(file), self.directory.as_deref(), &roots) {
                 append_source_excerpt(&mut message, file, &source, &mut positions, &origins, error);
             }
             for (line, columns) in positions {
@@ -251,7 +260,7 @@ fn display_line(text: &str) -> String {
     display
 }
 
-fn read_source(path: &Path, directory: Option<&Path>, roots: &[PathBuf]) -> Option<String> {
+fn read_source(path: &Path, directory: Option<&Path>, roots: &[(PathBuf, Dir)]) -> Option<String> {
     // Filenames in serialized HUGR are supplied by the producer.
     if roots.is_empty() {
         return None;
@@ -261,22 +270,26 @@ fn read_source(path: &Path, directory: Option<&Path>, roots: &[PathBuf]) -> Opti
     } else {
         directory?.join(path)
     };
-    let path = path.canonicalize().ok()?;
-    if !roots
-        .iter()
-        .filter_map(|root| root.canonicalize().ok())
-        .any(|root| path.starts_with(root))
-    {
-        return None;
-    }
-    let metadata = path.metadata().ok()?;
+    let mut options = OpenOptions::new();
+    options.read(true);
+    // Opening a FIFO must not block before we can check the file type.
+    #[cfg(unix)]
+    options.custom_flags(libc::O_NONBLOCK);
+    // Only the directory handle authorizes lookup. The prefix selects the
+    // relative name, and cap-std confines resolution to that directory.
+    let file = roots.iter().find_map(|(root, dir)| {
+        let relative = path.strip_prefix(root).ok().or_else(|| {
+            // A trusted root may be an alias or contain parent components.
+            path.strip_prefix(root.canonicalize().ok()?).ok()
+        })?;
+        dir.open_with(relative, &options).ok()
+    })?;
+    let metadata = file.metadata().ok()?;
     if !metadata.is_file() || metadata.len() > MAX_SOURCE_BYTES {
         return None;
     }
     let mut source = String::new();
-    File::open(path)
-        .ok()?
-        .take(MAX_SOURCE_BYTES + 1)
+    file.take(MAX_SOURCE_BYTES + 1)
         .read_to_string(&mut source)
         .ok()?;
     (source.len() as u64 <= MAX_SOURCE_BYTES).then_some(source)

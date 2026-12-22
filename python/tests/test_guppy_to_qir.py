@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 from typing import no_type_check
 from unittest.mock import patch
@@ -205,6 +206,20 @@ def test_cli_source_access(tmp_path: Path) -> None:
     assert excerpt in _cli_failure(binary, FEATURES, tmp_path)
     source.unlink()
     assert _cli_failure(binary, tmp_path) == fallback
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="Creating symlinks requires privileges"
+)
+def test_source_access_stays_inside_root(tmp_path: Path) -> None:
+    root = tmp_path / "trusted"
+    root.mkdir()
+    source = _copy_example(root, "panic-unconditional")
+    package = _entrypoint(source).compile(debug_mode=True)
+    fallback = compilation_failure(hugr_to_qir, package)
+    outside = source.rename(tmp_path / source.name)
+    source.symlink_to(outside)
+    assert compilation_failure(hugr_to_qir, package, source_roots=[root]) == fallback
 
 
 def test_default_optimization_warning(tmp_path: Path) -> None:
