@@ -135,11 +135,13 @@ fn cycle_error(
         let Operand::Value(condition) = branch.get_operand(0)? else {
             return None;
         };
-        let instruction = condition.as_instruction_value()?;
-        loop_blocks
-            .contains(&instruction.get_parent()?)
-            .then_some(())?;
-        let location = SourceLocationId::from_instruction(instruction)
+        let location = condition
+            .as_instruction_value()
+            .filter(|inst| {
+                inst.get_parent()
+                    .is_some_and(|parent| loop_blocks.contains(&parent))
+            })
+            .and_then(SourceLocationId::from_instruction)
             .or_else(|| SourceLocationId::from_instruction(branch))?;
         let label = if members[left] != members[right] {
             SiteLabel::LoopExitCondition
@@ -230,6 +232,48 @@ fn required_blocks(successors: &[Vec<usize>], order: &[usize], exit: usize) -> V
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::inkwell::{context::Context, memory_buffer::MemoryBuffer};
+
+    #[test]
+    fn loop_uses_branch_location_for_a_parameter_or_hoisted_condition() {
+        let ir = cr#"
+            define void @run(i1 %flag) !dbg !3 {
+            entry:
+                %other = xor i1 %flag, true, !dbg !4
+                br label %header
+            header:
+                br i1 %flag, label %body, label %exit, !dbg !5
+            body:
+                br i1 %other, label %header, label %exit, !dbg !6
+            exit:
+                ret void
+            }
+            !llvm.dbg.cu = !{!0}
+            !llvm.module.flags = !{!1}
+            !0 = distinct !DICompileUnit(language: DW_LANG_Python, file: !2, emissionKind: FullDebug)
+            !1 = !{i32 2, !"Debug Info Version", i32 3}
+            !2 = !DIFile(filename: "loop.py", directory: "/")
+            !3 = distinct !DISubprogram(name: "run", file: !2, unit: !0, spFlags: DISPFlagDefinition)
+            !4 = !DILocation(line: 1, column: 1, scope: !3)
+            !5 = !DILocation(line: 2, column: 1, scope: !3)
+            !6 = !DILocation(line: 3, column: 1, scope: !3)
+        "#;
+        let context = Context::create();
+        let buffer = MemoryBuffer::create_from_memory_range_copy(ir.to_bytes_with_nul(), "loop");
+        let module = context.create_module_from_ir(buffer).unwrap();
+        let function = module.get_function("run").unwrap();
+        let error = CycleFreeControlFlowGraph::new(function, 800).err().unwrap();
+        let error = error.downcast_ref::<CompilationError>().unwrap();
+        let blocks = function.get_basic_blocks();
+        let expected = [1, 2].map(|i| {
+            let branch = blocks[i].get_terminator().unwrap();
+            (
+                SourceLocationId::from_instruction(branch),
+                SiteLabel::LoopExitCondition,
+            )
+        });
+        assert_eq!(error.sites, expected);
+    }
 
     #[test]
     fn inner_loop_includes_both_branch_arms_but_excludes_outer_loop() {
