@@ -80,7 +80,7 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.python == 'true' }}
 
-    name: Build HUGR-QIR binary
+    name: Build HUGR-QIR binary for Python tests
     runs-on: ubuntu-latest
     env:
       SCCACHE_GHA_ENABLED: "true"
@@ -161,7 +161,7 @@ jobs:
   # even if they are skipped due to no changes in the relevant files.
   required-checks:
     name: Required checks 🐍
-    needs: [changes, check, test]
+    needs: [changes, check, build_binary, test]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -173,6 +173,7 @@ jobs:
         if: |
           needs.changes.result == 'failure' || needs.changes.result == 'cancelled' ||
           needs.check.result == 'failure' || needs.check.result == 'cancelled' ||
+          needs.build_binary.result == 'failure' || needs.build_binary.result == 'cancelled' ||
           needs.test.result == 'failure' || needs.test.result == 'cancelled'
         run: |
           echo "Required checks failed"

@@ -17,7 +17,7 @@ use hugr_llvm::{
 use tket_qsystem::extension::qsystem::helios::HeliosOp;
 
 impl QirCodegenExtension {
-    pub fn emit_qsystem_op<'c, H: HugrView<Node = Node>>(
+    pub(super) fn emit_qsystem_op<'c, H: HugrView<Node = Node>>(
         &self,
         context: &mut EmitFuncContext<'c, '_, H>,
         args: EmitOpArgs<'c, '_, ExtensionOp, H>,

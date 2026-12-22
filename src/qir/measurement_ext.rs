@@ -15,7 +15,7 @@ use super::QirCodegenExtension;
 
 impl QirCodegenExtension {
     /// We represent a hugr `tket.measurement.Measurement` as an i1.
-    pub fn convert_measurement_type<'c>(
+    pub(super) fn convert_measurement_type<'c>(
         &self,
         session: TypingSession<'c, '_>,
         custom_type: &CustomType,
@@ -29,7 +29,7 @@ impl QirCodegenExtension {
         Ok(session.iw_context().bool_type().into())
     }
 
-    pub fn emit_measurement_op<'c, H: HugrView<Node = Node>>(
+    pub(super) fn emit_measurement_op<'c, H: HugrView<Node = Node>>(
         &self,
         context: &mut EmitFuncContext<'c, '_, H>,
         args: EmitOpArgs<'c, '_, ExtensionOp, H>,

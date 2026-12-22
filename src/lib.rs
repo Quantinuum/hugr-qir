@@ -26,25 +26,23 @@ use inkwell::values::UnnamedAddress;
 use inkwell::values::{CallSiteValue, FunctionValue, PointerValue};
 use qir::{QirCodegenExtension, QirPreludeCodegen};
 use rotation::RotationCodegenExtension;
-use target::CompileTarget;
 use tket::passes::{
     BorrowSquashPass, ComposablePass, ConstantFoldPass, DeadCodeElimPass, NormalizeCFGPass,
     PassScope, RemoveDeadFuncsPass, WithScope, composable::Preserve,
 };
-pub mod cli;
-pub mod compilation_error;
+mod cli;
+mod compilation_error;
 mod control_flow;
-pub mod devirtualize;
-pub mod known_nonnegative;
+mod devirtualize;
+mod known_nonnegative;
 mod llvm_unroll;
-pub mod lower_integer_division;
+mod lower_integer_division;
 mod lower_ssa_vars;
-pub mod qir;
-pub mod target;
-pub mod validate_outputs;
-pub mod validate_panic;
+mod qir;
+mod target;
+mod validate_outputs;
+mod validate_panic;
 
-use crate::cli::CliOptimizationLevel;
 use crate::devirtualize::DevirtualizeDirectCallsPass;
 use crate::known_nonnegative::RemoveKnownNonNegativeChecksPass;
 use crate::llvm_unroll::{configure_forced_unrolling, ensure_no_loops};
@@ -67,6 +65,10 @@ use tket::passes::inline_funcs::inline_acyclic_scoped;
 use tket_qsystem::QSystemPlatform;
 use tket_qsystem::extension::result::ResultOp;
 
+pub use cli::{Cli, CliOptimizationLevel, OutputFormat};
+pub use compilation_error::CompilationError;
+pub use target::CompileTarget;
+
 #[cfg(feature = "py")]
 mod py;
 
@@ -78,7 +80,7 @@ const VERSION_TEST_OVERRIDE_VALUE: &str = "X.Y.Z";
 pub const DEFAULT_MAX_LOOP_UNROLL: usize = 800;
 
 // TODO this was copy pasted, ideally it would live in tket-qsystem
-pub mod rotation;
+mod rotation;
 
 #[non_exhaustive]
 pub struct CompileArgs {
