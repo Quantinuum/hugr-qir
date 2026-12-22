@@ -18,6 +18,7 @@ use hugr_core::metadata::{
 };
 use itertools::Itertools;
 
+use crate::compilation_error::CompilationError;
 use crate::inkwell::values::InstructionValue;
 
 const SOURCE_LOCATION_COLUMN: u32 = 1;
@@ -112,6 +113,26 @@ pub(crate) fn track_extension_sources(
 }
 
 impl GuppySourceLocations {
+    /// Keep the first few distinct user lines, prioritizing branch conditions.
+    pub(crate) fn refine_cycle(&self, error: &mut CompilationError) {
+        let mut lines = BTreeSet::new();
+        error.sites.retain_mut(|(site, _)| {
+            let Some(location) = site.and_then(|id| self.locations.get(id.0)) else {
+                return false;
+            };
+            let location = if location.is_guppy_standard_library {
+                let Some(caller) = location.call_site else {
+                    return false;
+                };
+                *site = Some(caller);
+                &self.locations[caller.0]
+            } else {
+                location
+            };
+            lines.len() < 2 && lines.insert((&location.file, location.line))
+        });
+    }
+
     pub(crate) fn capture(hugr: &Hugr) -> Option<(Hugr, Self)> {
         let root = hugr.module_root();
         let unit = hugr.get_metadata::<CompileUnitRecord>(root)?;

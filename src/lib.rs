@@ -46,7 +46,7 @@ pub mod validate_outputs;
 pub mod validate_panic;
 
 use crate::cli::CliOptimizationLevel;
-use crate::compilation_error::CompilationError;
+use crate::compilation_error::{CompilationError, DiagnosticKind};
 use crate::devirtualize::DevirtualizeDirectCallsPass;
 use crate::guppy_source_locations::{
     GUPPY_DEBUG_HINT, GuppySourceLocations, SourceLocationId, is_guppy_without_debug_info,
@@ -496,6 +496,9 @@ impl CompileArgs {
         let location = diagnostic.downcast_ref::<SourceLocationId>().copied();
         if let (Some(expected), Some(_)) = (expected, original_expected) {
             let mut enriched = expected.clone();
+            if enriched.kind == DiagnosticKind::Cycle {
+                sources.refine_cycle(&mut enriched);
+            }
             if let Some(location) = location {
                 if enriched.sites.is_empty() {
                     enriched = enriched.at([location]);

@@ -8,7 +8,9 @@ use itertools::Itertools;
 use unicode_width::UnicodeWidthStr;
 
 use super::{GuppySourceLocations, SourceLocation};
-use crate::compilation_error::{CompilationError, DIAGNOSTIC_WIDTH, SiteLabel, append_wrapped};
+use crate::compilation_error::{
+    CompilationError, DIAGNOSTIC_WIDTH, DiagnosticKind, SiteLabel, append_wrapped,
+};
 
 const MAX_SOURCE_BYTES: u64 = 4 * 1024 * 1024;
 const SOURCE_CONTEXT_LINES: usize = 1;
@@ -65,6 +67,7 @@ impl GuppySourceLocations {
             origins.extend(origin);
             let annotation = Annotation { label, origin };
             let caller = location
+                .filter(|_| error.kind != DiagnosticKind::Cycle)
                 .and_then(|location| location.call_site)
                 .and_then(|id| self.locations.get(id.0))
                 .and_then(|caller| {

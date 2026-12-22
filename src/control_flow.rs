@@ -1,10 +1,11 @@
 //! Reachable, loop-free LLVM control flow with a shared return exit.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use anyhow::Result;
+use itertools::Itertools;
 
-use crate::compilation_error::CompilationError;
+use crate::compilation_error::{CompilationError, DiagnosticKind};
 use crate::guppy_source_locations::SourceLocationId;
 use crate::inkwell::{
     basic_block::BasicBlock,
@@ -47,14 +48,8 @@ impl<'ctx> CycleFreeControlFlowGraph<'ctx> {
             (vec![false], Vec::new())
         } else {
             reachable_topological_order(&successors).map_err(|cycle| {
-                let cycle_blocks = cycle.into_iter().map(|index| blocks[index]).collect::<Vec<_>>();
-                CompilationError::new("The compiler could not unroll a loop or recursion cycle.")
-                    .with_labels(loop_location(&cycle_blocks).map(|location| {
-                        (Some(location), "This code is part of the cycle.".to_owned())
-                    }))
-                    .note(format!(
-                        "The iteration count is unknown at compile time or exceeds the limit of {max_loop_unroll}."
-                    ))
+                let cycle_blocks = cycle.into_iter().map(|index| blocks[index]).collect_vec();
+                cycle_error(&cycle_blocks, max_loop_unroll)
             })?
         };
         Ok(Self {
@@ -78,27 +73,39 @@ impl<'ctx> CycleFreeControlFlowGraph<'ctx> {
     }
 }
 
-fn loop_location(blocks: &[BasicBlock<'_>]) -> Option<SourceLocationId> {
-    let condition_location = blocks.iter().find_map(|block| {
-        let terminator = block.get_terminator()?;
-        if terminator.get_opcode() != InstructionOpcode::Br || terminator.get_num_operands() != 3 {
+fn cycle_error(blocks: &[BasicBlock<'_>], max_loop_unroll: usize) -> CompilationError {
+    let members: HashSet<_> = blocks.iter().copied().collect();
+    let conditions = blocks.iter().filter_map(|block| {
+        let branch = block.get_terminator()?;
+        if branch.get_opcode() != InstructionOpcode::Br || branch.get_num_operands() != 3 {
             return None;
         }
-        SourceLocationId::from_instruction(terminator).or_else(|| {
-            let Operand::Value(condition) = terminator.get_operand(0)? else {
-                return None;
-            };
-            let instruction = condition.as_instruction_value()?;
-            blocks.contains(&instruction.get_parent()?).then_some(())?;
-            SourceLocationId::from_instruction(instruction)
-        })
+        let Operand::Value(condition) = branch.get_operand(0)? else {
+            return None;
+        };
+        let instruction = condition.as_instruction_value()?;
+        members.contains(&instruction.get_parent()?).then_some(())?;
+        SourceLocationId::from_instruction(instruction)
+            .or_else(|| SourceLocationId::from_instruction(branch))
     });
-    condition_location.or_else(|| {
-        blocks
-            .iter()
-            .flat_map(|block| block.get_instructions())
-            .find_map(SourceLocationId::from_instruction)
-    })
+    let operations = blocks
+        .iter()
+        .flat_map(|block| block.get_instructions())
+        .filter_map(SourceLocationId::from_instruction);
+    let sites = conditions
+        .map(|id| (id, "Branch condition."))
+        .chain(operations.map(|id| (id, "Repeated operation.")))
+        .unique_by(|(id, _)| *id)
+        .map(|(id, label)| (Some(id), label.to_owned()));
+    let mut error = CompilationError::new(
+        "The compiler could not unroll a loop or recursion cycle.",
+    )
+    .with_labels(sites)
+    .note(format!(
+        "The iteration count is unknown at compile time or exceeds the limit of {max_loop_unroll}."
+    ));
+    error.kind = DiagnosticKind::Cycle;
+    error
 }
 
 fn reachable_topological_order(

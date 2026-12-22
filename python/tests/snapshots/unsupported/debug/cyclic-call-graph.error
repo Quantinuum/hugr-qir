@@ -4,6 +4,6 @@ HUGR-QIR compilation failed: The compiler could not unroll a loop or recursion c
    |
 17 |     x(q)
 18 |     d(q)
-   |     ^ This code is part of the cycle.
+   |     ^ Repeated operation.
 
   The iteration count is unknown at compile time or exceeds the limit of 800.

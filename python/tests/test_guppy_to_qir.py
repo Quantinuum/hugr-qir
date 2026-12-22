@@ -246,3 +246,5 @@ def test_custom_unroll_limit() -> None:
     assert str(example) not in normal
     assert f"  --> {example}:" in debug
     assert "13 |         if i % 2 == 0:" in debug
+    assert "17 |         if i == 0:" in debug
+    assert debug.count("^ Branch condition.") == 2  # noqa: PLR2004

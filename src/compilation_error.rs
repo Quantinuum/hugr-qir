@@ -14,6 +14,7 @@ pub(crate) const DIAGNOSTIC_WIDTH: usize = 80;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum DiagnosticKind {
     Restriction,
+    Cycle,
     Panic,
     /// Every execution reaches the same abort.
     InevitablePanicSite,
@@ -97,7 +98,10 @@ impl CompilationError {
     }
 
     pub(crate) fn is_panic(&self) -> bool {
-        self.kind != DiagnosticKind::Restriction
+        matches!(
+            self.kind,
+            DiagnosticKind::Panic | DiagnosticKind::InevitablePanicSite
+        )
     }
 
     /// Keep the original classification and any reasons lost during diagnostic compilation.
