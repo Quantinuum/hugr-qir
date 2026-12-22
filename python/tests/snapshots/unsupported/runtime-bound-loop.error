@@ -1,0 +1,7 @@
+HUGR-QIR compilation failed: The compiler could not unroll a loop or recursion cycle.
+
+  The iteration count is unknown at compile time or exceeds the limit of 800.
+
+  For source locations, regenerate the HUGR from Guppy with
+  `entrypoint.with_minimal_opt().compile(debug_mode=True)`, or pass
+  `debug_mode=True` to `guppy_to_qir_str` or `guppy_to_qir_bytes`.

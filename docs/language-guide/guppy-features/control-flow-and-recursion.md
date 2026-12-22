@@ -72,6 +72,24 @@ fully expanded during compilation.
 :caption: Expected diagnostic with Guppy debug information
 ```
 
+## Unsupported: runtime loop bounds
+
+The current shot number is only available at runtime, so the compiler cannot
+determine how many times to apply `h(q)`. Increasing `max_loop_unroll` cannot
+resolve this error.
+
+Source file: `guppy_examples/guppy-features/unsupported/runtime-bound-loop.py`
+
+```{literalinclude} ../../../guppy_examples/guppy-features/unsupported/runtime-bound-loop.py
+:language: python
+:linenos:
+```
+
+```{literalinclude} ../../../python/tests/snapshots/unsupported/debug/runtime-bound-loop.error
+:language: text
+:caption: Expected diagnostic with Guppy debug information
+```
+
 ## Supported: simple recursion
 
 Source file: `guppy_examples/guppy-features/supported/simple-recursion.py`

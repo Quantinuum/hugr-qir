@@ -29,6 +29,7 @@ EXPRESSIONS = {
     "rng-random-advance": "r.random_advance",
     "non-qubit-barrier": "barrier(qbs, 9)",
     "non-unrollable-loops": "if not measure",
+    "runtime-bound-loop": "for _ in range(i)",
 }
 
 
