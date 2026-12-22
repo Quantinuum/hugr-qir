@@ -404,7 +404,12 @@ impl CompileArgs {
         if let Some((mut diagnostic_hugr, mut sources)) = guppy_sources
             && let Some(diagnostic) = self.diagnose(&mut diagnostic_hugr, &mut sources, &error)
         {
-            return Err(diagnostic);
+            // Keep the original error chain available to --debug and Python.
+            return Err(match error.downcast_ref::<CompilationError>() {
+                Some(original) if original.to_string() == diagnostic => error,
+                Some(_) => error.context(CompilationError::new(diagnostic)),
+                None => error.context(diagnostic),
+            });
         }
         if let Some(diagnostic) = error.downcast_mut::<CompilationError>() {
             if diagnostic.kind == DiagnosticKind::Cycle {
@@ -464,7 +469,7 @@ impl CompileArgs {
         hugr: &mut Hugr,
         sources: &mut GuppySourceLocations,
         original: &anyhow::Error,
-    ) -> Option<anyhow::Error> {
+    ) -> Option<String> {
         // Keep the diagnostic IR separate from the module returned to the caller.
         let context = Context::create();
         self.target.initialise();
@@ -483,9 +488,7 @@ impl CompileArgs {
             && let Some(original_panic) = original_expected.filter(|error| error.is_panic())
         {
             let enriched = original_panic.merge_panic_sites(panic);
-            return Some(
-                CompilationError::new(sources.render(&enriched, &self.source_roots)).into(),
-            );
+            return Some(sources.render(&enriched, &self.source_roots));
         }
         let same_failure = match (expected, original_expected) {
             (Some(expected), Some(original)) => expected.matches(original),
@@ -509,10 +512,10 @@ impl CompileArgs {
                     }
                 }
             }
-            Some(CompilationError::new(sources.render(&enriched, &self.source_roots)).into())
+            Some(sources.render(&enriched, &self.source_roots))
         } else {
             let error = CompilationError::new(original.to_string()).at(location);
-            location.map(|_| diagnostic.context(sources.render(&error, &self.source_roots)))
+            location.map(|_| sources.render(&error, &self.source_roots))
         }
     }
 }

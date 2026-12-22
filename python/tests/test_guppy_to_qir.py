@@ -234,6 +234,17 @@ def test_default_optimization_warning(tmp_path: Path) -> None:
     assert _cli_failure(binary) == f"Error: {message}\n"
 
 
+def test_source_diagnostic_preserves_compiler_context() -> None:
+    entry = _entrypoint(UNSUPPORTED / "rng-random-advance.py")
+    with pytest.raises(ValueError, match="Unsupported random operation") as error:
+        guppy_to_qir_str(entry, debug_mode=True)
+    assert "r.random_advance" in str(error.value)
+    assert "Failed to emit LLVM" not in str(error.value)
+    cause = error.value.__cause__
+    assert cause is not None
+    assert "Failed to emit LLVM for function" in str(cause.__cause__)
+
+
 def test_nested_library_error_points_to_the_user_expression() -> None:
     entry = _wrapper(UNSUPPORTED / "runtime-divisor.py")
     message = compilation_failure(guppy_to_qir_str, entry, debug_mode=True)
