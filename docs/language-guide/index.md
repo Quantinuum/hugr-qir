@@ -9,6 +9,7 @@ Due to hardware restrictions, not all Guppy code can be run on H2, but support f
 - Use [Collections and structs](collections-and-structs.md) when you need the current rules around arrays, tuples, and structs.
 - See [Result recording](result-recording.md) for scalar and array result encodings.
 - See [WebAssembly (Wasm)](wasm.md) to call Wasm exports from a Guppy program.
+- Use [Debugging H2 compilation errors](debugging.md) to see source locations in compiler diagnostics.
 - Explore [Guppy Examples](../examples/index.md) for complete circuits, language features, and runtime features.
 
 ## Main flow
@@ -27,5 +28,6 @@ support-matrix
 integers
 collections-and-structs
 result-recording
+debugging
 ../examples/index
 ```

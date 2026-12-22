@@ -2,7 +2,11 @@
 (guppy-feature-examples)=
 # Guppy Examples
 
-Explore complete circuits and smaller examples of Guppy features on H2. Feature pages include expected compilation errors for unsupported patterns where applicable. See [Integers](../language-guide/integers.md) for restrictions that can affect results even when a program compiles.
+Explore complete circuits and smaller examples of Guppy features on H2.
+Expected compilation errors are shown with Guppy debug information enabled.
+See [Debugging H2 compilation errors](../language-guide/debugging.md) to
+reproduce the diagnostics and [Integers](../language-guide/integers.md) for
+restrictions that can affect results even when a program compiles.
 
 ## Circuits and protocols
 

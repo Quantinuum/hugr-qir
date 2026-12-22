@@ -38,6 +38,9 @@ This example shows the full flow:
 `hugr_to_qir` accepts either a `hugr.package.Package` or serialized HUGR bytes.
 This example requests QIR bitcode as bytes.
 
+To compile a Guppy entry point directly, use the {ref}`Guppy-to-QIR helpers <guppy-to-qir-helpers>`.
+For source locations in compilation errors, see [Debugging H2 compilation errors](language-guide/debugging.md).
+
 ## Guppy and pytket side by side
 
 Guppy and pytket can express the same circuit, but they use different

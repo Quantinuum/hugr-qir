@@ -13,24 +13,30 @@ Source file: `guppy_examples/guppy-features/supported/guppy-if-elif-else.py`
 
 ## Unsupported: `exit` / `panic`
 
+Early exit using either `exit` or `panic` is unsupported on H2.
+
 Source file: `guppy_examples/guppy-features/unsupported/early-exit.py`
 
 ```{literalinclude} ../../../guppy_examples/guppy-features/unsupported/early-exit.py
 :language: python
+:linenos:
+```
+
+```{literalinclude} ../../../python/tests/snapshots/unsupported/debug/early-exit.error
+:language: text
+:caption: Expected diagnostic for the early-exit example
 ```
 
 Source file: `guppy_examples/guppy-features/unsupported/panic.py`
 
 ```{literalinclude} ../../../guppy_examples/guppy-features/unsupported/panic.py
 :language: python
+:linenos:
 ```
 
-Early exit using either `exit` or `panic` is unsupported on H2.
-
-Expected error (for both examples):
-
-```{literalinclude} ../../../python/tests/snapshots/unsupported/early-exit.error
+```{literalinclude} ../../../python/tests/snapshots/unsupported/debug/panic.error
 :language: text
+:caption: Expected diagnostic for the panic example
 ```
 
 ## Supported: unrollable loops
@@ -55,15 +61,15 @@ Source file: `guppy_examples/guppy-features/unsupported/non-unrollable-loops.py`
 
 ```{literalinclude} ../../../guppy_examples/guppy-features/unsupported/non-unrollable-loops.py
 :language: python
+:linenos:
 ```
 
 The number of iterations depends on measurement results, so the loop cannot be
 fully expanded during compilation.
 
-Expected error:
-
-```{literalinclude} ../../../python/tests/snapshots/unsupported/non-unrollable-loops.error
+```{literalinclude} ../../../python/tests/snapshots/unsupported/debug/non-unrollable-loops.error
 :language: text
+:caption: Expected diagnostic with Guppy debug information
 ```
 
 ## Supported: simple recursion
@@ -82,15 +88,15 @@ Source file: `guppy_examples/guppy-features/unsupported/complex-recursion.py`
 
 ```{literalinclude} ../../../guppy_examples/guppy-features/unsupported/complex-recursion.py
 :language: python
+:linenos:
 ```
 
 Here the recursive path depends on a measurement result, so it cannot be fully
 expanded.
 
-Expected error:
-
-```{literalinclude} ../../../python/tests/snapshots/unsupported/complex-recursion.error
+```{literalinclude} ../../../python/tests/snapshots/unsupported/debug/complex-recursion.error
 :language: text
+:caption: Expected diagnostic with Guppy debug information
 ```
 
 ## Supported: non-cyclic call graphs
@@ -107,13 +113,13 @@ Source file: `guppy_examples/guppy-features/unsupported/cyclic-call-graph.py`
 
 ```{literalinclude} ../../../guppy_examples/guppy-features/unsupported/cyclic-call-graph.py
 :language: python
+:linenos:
 ```
 
 This example creates recursion across multiple Guppy functions that cannot be
 fully expanded.
 
-Expected error:
-
-```{literalinclude} ../../../python/tests/snapshots/unsupported/cyclic-call-graph.error
+```{literalinclude} ../../../python/tests/snapshots/unsupported/debug/cyclic-call-graph.error
 :language: text
+:caption: Expected diagnostic with Guppy debug information
 ```

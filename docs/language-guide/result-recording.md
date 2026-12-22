@@ -73,13 +73,12 @@ two branches use different tags.
 
 ```{literalinclude} ../../guppy_examples/guppy-features/unsupported/branched-output.py
 :language: python
-:lines: 1-18
+:linenos:
 ```
 
-Expected compilation error:
-
-```{literalinclude} ../../python/tests/snapshots/unsupported/branched-output.error
+```{literalinclude} ../../python/tests/snapshots/unsupported/debug/branched-output.error
 :language: text
+:caption: Expected diagnostic with Guppy debug information
 ```
 
 Move the output after the branch, as in the scalar example above. Giving two

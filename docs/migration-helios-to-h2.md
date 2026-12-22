@@ -215,6 +215,8 @@ qir = to_qir_str(example["main"].compile())
 For another program, the path and Guppy entry point can be changed accordingly.
 Both Guppy compilation and QIR conversion need to succeed: some H2 restrictions
 only become apparent during conversion.
+See [Debugging H2 compilation errors](language-guide/debugging.md) to locate
+those errors in your Guppy source.
 
 The recorded tags and values should also be compared with those of the original
 program. In particular, the comparison should cover what happens when retries

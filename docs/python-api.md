@@ -1,9 +1,19 @@
 # Python API
 
-## Main functions
+(guppy-to-qir-helpers)=
+## Compile Guppy to QIR
 
-The Python layer centers on `python/hugr_qir/hugr_to_qir.py`.
+Pass a Guppy entry point to `guppy_to_qir_str` for LLVM IR text or
+`guppy_to_qir_bytes` for LLVM bitcode. To include source locations in
+compilation errors, pass `debug_mode=True`. See [Debugging H2 compilation
+errors](language-guide/debugging.md) for examples.
 
+```{eval-rst}
+.. autofunction:: hugr_qir.guppy_to_qir.guppy_to_qir_str
+.. autofunction:: hugr_qir.guppy_to_qir.guppy_to_qir_bytes
+```
+
+## Convert HUGR to QIR
 
 ### `hugr_to_qir`
 
@@ -33,7 +43,7 @@ Key parameters:
 - `wasm_file`: optional path to the Wasm module used by the program. See [WebAssembly on H2](language-guide/wasm.md).
 
 
-### Convenience helpers
+### HUGR convenience helpers
 
 ```{eval-rst}
 .. currentmodule:: hugr_qir.hugr_to_qir

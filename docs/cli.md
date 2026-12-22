@@ -2,6 +2,10 @@
 
 The `hugr-qir` command line tool reads a HUGR package and emits QIR. Run `hugr-qir -h/--help` for more information.
 
+To include Guppy source locations in compilation errors, generate the input
+HUGR with debug information. See [Debugging H2 compilation
+errors](language-guide/debugging.md).
+
 ```
 The options of the CLI are:
 

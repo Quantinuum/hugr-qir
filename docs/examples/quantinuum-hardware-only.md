@@ -60,11 +60,16 @@ Source file: `guppy_examples/guppy-features/supported/native-pcg-random.py`
 
 ## Unsupported: `random_advance`
 
-`RNG.random_advance` is unsupported. Compiling this example reports
-`Unsupported random operation: RandomAdvance`.
+`RNG.random_advance` is unsupported on H2.
 
 Source file: `guppy_examples/guppy-features/unsupported/rng-random-advance.py`
 
 ```{literalinclude} ../../guppy_examples/guppy-features/unsupported/rng-random-advance.py
 :language: python
+:linenos:
+```
+
+```{literalinclude} ../../python/tests/snapshots/unsupported/debug/rng-random-advance.error
+:language: text
+:caption: Expected diagnostic with Guppy debug information
 ```

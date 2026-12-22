@@ -30,18 +30,16 @@ def guppy_to_qir_bytes(
     max_loop_unroll: int = max_loop_unroll_default(),
     debug_mode: bool = False,
 ) -> bytes:
-    """
-    Converts guppy entrypoint to qir bytes
+    """Compile a Guppy entry point to QIR as LLVM bitcode.
 
-    :param entrypoint: Guppy entrypoint function
+    :param entrypoint: Guppy entry point decorated with ``@guppy``.
     :type entrypoint: GuppyFunctionDefinition
-    :param validate_qir: Whether to validate the created QIR
-    :type validate_qir: bool
-    :param max_loop_unroll: Maximum statically-known loop trip count to fully unroll
-    :param debug_mode: Use minimal Guppy optimization and report source locations
-        and available excerpts from user code for compilation errors
-    :return: QIR corresponding to the HUGR input as bytes
-    :rtype: bytes
+    :param validate_qir: Validate the generated QIR.
+    :param max_loop_unroll: Maximum statically-known loop trip count to fully unroll.
+    :param debug_mode: Compile Guppy with minimal optimization and debug information.
+        HUGR-to-QIR errors can then include source locations and available excerpts.
+    :return: QIR bitcode as bytes.
+    :raises ValueError: If HUGR-to-QIR conversion or QIR validation fails.
     """
     qir = hugr_to_qir(
         _compile_entrypoint(entrypoint, debug_mode=debug_mode),
@@ -60,18 +58,16 @@ def guppy_to_qir_str(
     max_loop_unroll: int = max_loop_unroll_default(),
     debug_mode: bool = False,
 ) -> str:
-    """
-    Converts guppy entrypoint to qir str
+    """Compile a Guppy entry point to QIR as LLVM IR text.
 
-    :param entrypoint: Guppy entrypoint function
+    :param entrypoint: Guppy entry point decorated with ``@guppy``.
     :type entrypoint: GuppyFunctionDefinition
-    :param validate_qir: Whether to validate the created QIR
-    :type validate_qir: bool
-    :param max_loop_unroll: Maximum statically-known loop trip count to fully unroll
-    :param debug_mode: Use minimal Guppy optimization and report source locations
-        and available excerpts from user code for compilation errors
-    :return: QIR corresponding to the HUGR input as a str
-    :rtype: str
+    :param validate_qir: Validate the generated QIR.
+    :param max_loop_unroll: Maximum statically-known loop trip count to fully unroll.
+    :param debug_mode: Compile Guppy with minimal optimization and debug information.
+        HUGR-to-QIR errors can then include source locations and available excerpts.
+    :return: QIR as an LLVM IR string.
+    :raises ValueError: If HUGR-to-QIR conversion or QIR validation fails.
     """
 
     qir = hugr_to_qir(
