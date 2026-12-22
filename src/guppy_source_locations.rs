@@ -5,7 +5,7 @@ mod render;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::iter::successors;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use anyhow::Context as _;
@@ -42,6 +42,7 @@ pub(crate) fn is_guppy_without_debug_info(hugr: &Hugr) -> bool {
 
 pub(crate) struct GuppySourceLocations {
     locations: Vec<SourceLocation>,
+    directory: Option<PathBuf>,
     warn_about_inlining: bool,
 }
 
@@ -231,10 +232,23 @@ impl GuppySourceLocations {
             diagnostic_hugr,
             Self {
                 locations,
+                directory: compilation_directory(&unit.directory),
                 warn_about_inlining,
             },
         ))
     }
+}
+
+fn compilation_directory(directory: &str) -> Option<PathBuf> {
+    let path = Path::new(directory);
+    if path.is_absolute() {
+        return Some(path.to_owned());
+    }
+    let uri = url::Url::parse(directory).ok()?;
+    if uri.scheme() != "file" || uri.host_str().is_some() {
+        return None;
+    }
+    uri.to_file_path().ok()
 }
 
 fn is_guppy_standard_library(file: &Path) -> bool {

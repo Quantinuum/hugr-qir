@@ -119,7 +119,9 @@ impl GuppySourceLocations {
             let mut positions: BTreeMap<_, _> = positions
                 .map(|((_, line), columns)| (line, columns))
                 .collect();
-            if let Some(source) = read_source(Path::new(file), source_roots) {
+            if let Some(source) =
+                read_source(Path::new(file), self.directory.as_deref(), source_roots)
+            {
                 append_source_excerpt(&mut message, file, &source, &mut positions, &origins, error);
             }
             for (line, columns) in positions {
@@ -243,11 +245,16 @@ fn display_line(text: &str) -> String {
     display
 }
 
-fn read_source(path: &Path, roots: &[PathBuf]) -> Option<String> {
+fn read_source(path: &Path, directory: Option<&Path>, roots: &[PathBuf]) -> Option<String> {
     // Filenames in serialized HUGR are supplied by the producer.
     if roots.is_empty() {
         return None;
     }
+    let path = if path.is_absolute() {
+        path.to_owned()
+    } else {
+        directory?.join(path)
+    };
     let path = path.canonicalize().ok()?;
     if !roots
         .iter()
@@ -348,6 +355,7 @@ mod tests {
         };
         let sources = GuppySourceLocations {
             locations: vec![location],
+            directory: None,
             warn_about_inlining: false,
         };
         let error = CompilationError::panic(

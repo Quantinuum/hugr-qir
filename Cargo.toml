@@ -29,6 +29,7 @@ strum = "0.28.0"
 tket = "0.23.2"
 tket-qsystem = { version = "0.30.2", features = ["cli"] }
 unicode-width = "0.2"
+url = "2.5"
 wasmparser = { version = "0.264", default-features = false }
 
 [dev-dependencies]

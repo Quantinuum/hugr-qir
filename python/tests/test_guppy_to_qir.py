@@ -11,6 +11,8 @@ from guppylang.std.builtins import output
 from guppylang.std.platform import panic
 from guppylang.std.qsystem.utils import get_current_shot
 from guppylang.std.quantum import h, measure
+from hugr.debug_info import DICompileUnit
+from hugr.metadata import HugrDebugInfo
 from hugr_qir.cli import hugr_qir
 from hugr_qir.guppy_to_qir import guppy_to_qir_bytes, guppy_to_qir_str
 from hugr_qir.hugr_to_qir import hugr_to_qir
@@ -136,6 +138,30 @@ def _copy_example(
     dest = tmp_path / source.name
     dest.write_text(text.replace(*replace) if replace else text)
     return dest
+
+
+def test_relative_debug_filename(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    directory = tmp_path / "source files"
+    directory.mkdir()
+    source = _copy_example(directory, "panic-unconditional")
+    package = _entrypoint(source).with_minimal_opt().compile(debug_mode=True)
+    module = package.modules[0]
+    metadata = module[module.module_root].metadata
+    unit = metadata.get(HugrDebugInfo)
+    assert isinstance(unit, DICompileUnit)
+    unit.file_table[unit.file_table.index(str(source))] = source.name
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / source.name).write_text(source.read_text().replace("panic(", "wrong("))
+
+    for location in (str(directory), directory.as_uri(), "unknown"):
+        unit.directory = location
+        metadata[HugrDebugInfo] = unit
+        message = compilation_failure(hugr_to_qir, package, source_roots=[tmp_path])
+        assert "wrong(" not in message
+        assert ("panic(" in message) == (location != "unknown")
+        assert f"{source.name}:11" in message
 
 
 def test_cli_source_access(tmp_path: Path) -> None:
