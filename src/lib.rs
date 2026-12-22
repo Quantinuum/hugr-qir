@@ -464,20 +464,10 @@ impl CompileArgs {
             .err()?;
         let expected = diagnostic.downcast_ref::<CompilationError>();
         let original_expected = original.downcast_ref::<CompilationError>();
-        if let Some(panic) = expected.filter(|error| error.is_panic)
-            && let Some(original_panic) = original_expected.filter(|error| error.is_panic)
+        if let Some(panic) = expected.filter(|error| error.is_panic())
+            && let Some(original_panic) = original_expected.filter(|error| error.is_panic())
         {
-            let missing_reasons = original_panic
-                .sites
-                .iter()
-                .filter(|(_, label)| !panic.sites.iter().any(|(_, recovered)| recovered == label));
-            let mut enriched = original_panic.clone();
-            enriched.panic_site_is_inevitable = original_panic.panic_site_is_inevitable
-                && panic.panic_site_is_inevitable
-                && original_panic.sites.first().map(|(_, label)| label)
-                    == panic.sites.first().map(|(_, label)| label);
-            enriched.sites = panic.sites.clone();
-            let enriched = enriched.with_labels(missing_reasons.cloned());
+            let enriched = original_panic.merge_panic_sites(panic);
             return Some(
                 CompilationError::new(sources.render(&enriched, &self.source_roots)).into(),
             );

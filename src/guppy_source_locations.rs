@@ -20,9 +20,7 @@ use tket::TketOp;
 use tket_qsystem::extension::qsystem::helios::HeliosOp;
 use unicode_width::UnicodeWidthStr;
 
-use crate::compilation_error::{
-    CompilationError, DIAGNOSTIC_WIDTH, PANIC_MESSAGE_PREFIX, append_wrapped,
-};
+use crate::compilation_error::{CompilationError, DIAGNOSTIC_WIDTH, SiteLabel, append_wrapped};
 use crate::inkwell::values::InstructionValue;
 
 const SOURCE_LOCATION_COLUMN: u32 = 1;
@@ -66,7 +64,7 @@ type LineHighlights<'a> = BTreeMap<usize, BTreeSet<Annotation<'a>>>;
 
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
 struct Annotation<'a> {
-    label: &'a str,
+    label: &'a SiteLabel,
     origin: Option<SourceReference<'a>>,
 }
 
@@ -77,15 +75,21 @@ impl SourceLocation {
 }
 
 impl Annotation<'_> {
-    fn text(self, origins: &BTreeMap<SourceReference<'_>, usize>, is_panic: bool) -> String {
+    fn text(
+        self,
+        origins: &BTreeMap<SourceReference<'_>, usize>,
+        error: &CompilationError,
+        excerpt: bool,
+    ) -> String {
+        let label = self.label.text(excerpt.then_some(error.kind));
         let Some(origin) = self.origin else {
-            return self.label.to_owned();
+            return label;
         };
-        let kind = if is_panic { "Panic" } else { "Error" };
-        let separator = if self.label.is_empty() { "" } else { "\n" };
+        let kind = if error.is_panic() { "Panic" } else { "Error" };
+        let separator = if label.is_empty() { "" } else { "\n" };
         format!(
             "{}{separator}{kind} from the Guppy standard library [{}]",
-            self.label, origins[&origin]
+            label, origins[&origin]
         )
     }
 }
@@ -321,6 +325,7 @@ impl GuppySourceLocations {
         let mut excerpts = BTreeMap::<SourceReference<'_>, LineHighlights<'_>>::new();
         let mut fallback = BTreeMap::<Option<SourceReference<'_>>, BTreeSet<Annotation<'_>>>::new();
         let mut origins = BTreeSet::new();
+        let caller_label = SiteLabel::Text("Call leading to the reported panic.".to_owned());
         for (id, label) in &error.sites {
             let location = id.and_then(|id| self.locations.get(id.0));
             let origin = location
@@ -333,10 +338,10 @@ impl GuppySourceLocations {
                 .and_then(|id| self.locations.get(id.0))
                 .and_then(|caller| {
                     if location.is_some_and(|location| location.file == caller.file) {
-                        error.is_panic.then_some((
+                        error.is_panic().then_some((
                             caller,
                             Annotation {
-                                label: "Call leading to the reported panic.",
+                                label: &caller_label,
                                 origin: None,
                             },
                         ))
@@ -405,7 +410,7 @@ impl GuppySourceLocations {
                     &mut message,
                     indent,
                     indent,
-                    &annotation.text(&origins, error.is_panic),
+                    &annotation.text(&origins, error, false),
                 );
             }
         }
@@ -476,16 +481,7 @@ fn append_source_excerpt<'a>(
             let marker = format!("{:width$} | {:indent$}^", "", "");
             let continuation = format!("{:width$} | {:indent$}  ", "", "");
             for annotation in annotations.iter().copied() {
-                let label = annotation.text(origins, error.is_panic);
-                let label = if let Some(message) = label.strip_prefix(PANIC_MESSAGE_PREFIX) {
-                    if error.panic_site_is_inevitable {
-                        format!("Panics with error: {message}")
-                    } else {
-                        format!("Can panic with message: {message}")
-                    }
-                } else {
-                    label
-                };
+                let label = annotation.text(origins, error, true);
                 if label.is_empty() {
                     write!(message, "\n{marker}").unwrap();
                 } else if continuation.width() + 20 > DIAGNOSTIC_WIDTH {
@@ -553,20 +549,22 @@ mod tests {
     fn excerpt_aligns_highlights_after_tabs_and_unicode() {
         let mut message = String::new();
         let source = "# Context\n\t界(); a(); b()\n";
+        let empty = SiteLabel::Text(String::new());
+        let example = SiteLabel::Text("example error".to_owned());
         let mut positions = BTreeMap::from([(
             2,
             BTreeMap::from([
                 (
                     8,
                     BTreeSet::from([Annotation {
-                        label: "",
+                        label: &empty,
                         origin: None,
                     }]),
                 ),
                 (
                     13,
                     BTreeSet::from([Annotation {
-                        label: "example error",
+                        label: &example,
                         origin: None,
                     }]),
                 ),
@@ -623,9 +621,9 @@ mod tests {
             locations: vec![location],
             warn_about_inlining: false,
         };
-        let error = CompilationError::panic(false, true).label(
-            Some(SourceLocationId(0)),
-            "Code can panic with message: \"test\"",
+        let error = CompilationError::panic(
+            false,
+            [(Some(SourceLocationId(0)), Some("test".to_owned()))].into_iter(),
         );
         assert_eq!(
             sources.render(&error, &[]),

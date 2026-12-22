@@ -10,7 +10,39 @@ use crate::guppy_source_locations::SourceLocationId;
 /// Heading shared by the command-line and Python interfaces.
 pub const COMPILATION_FAILURE_HEADING: &str = "HUGR-QIR compilation failed";
 pub(crate) const DIAGNOSTIC_WIDTH: usize = 80;
-pub(crate) const PANIC_MESSAGE_PREFIX: &str = "Code can panic with message: ";
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum DiagnosticKind {
+    Restriction,
+    Panic,
+    /// Every execution reaches the same abort.
+    InevitablePanicSite,
+}
+
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) enum SiteLabel {
+    PanicMessage(String),
+    Text(String),
+}
+
+impl SiteLabel {
+    pub(crate) fn is_empty(&self) -> bool {
+        matches!(self, Self::Text(text) if text.is_empty())
+    }
+
+    pub(crate) fn text(&self, excerpt: Option<DiagnosticKind>) -> String {
+        match self {
+            Self::Text(text) => text.clone(),
+            Self::PanicMessage(message) => match excerpt {
+                Some(DiagnosticKind::InevitablePanicSite) => {
+                    format!("Panics with error: {message:?}")
+                }
+                Some(_) => format!("Can panic with message: {message:?}"),
+                None => format!("Code can panic with message: {message:?}"),
+            },
+        }
+    }
+}
 
 /// A user-facing compilation failure that does not need a compiler-bug hint.
 /// Keep this typed inside `anyhow::Error` so callers can classify it even when
@@ -18,12 +50,11 @@ pub(crate) const PANIC_MESSAGE_PREFIX: &str = "Code can panic with message: ";
 #[derive(Clone, Debug)]
 pub struct CompilationError {
     pub(crate) summary: String,
-    pub(crate) sites: Vec<(Option<SourceLocationId>, String)>,
+    pub(crate) sites: Vec<(Option<SourceLocationId>, SiteLabel)>,
     notes: Vec<String>,
     /// The error refers to operations whose source locations can be tracked.
     pub(crate) has_source_site: bool,
-    pub(crate) is_panic: bool,
-    pub(crate) panic_site_is_inevitable: bool,
+    pub(crate) kind: DiagnosticKind,
 }
 
 impl CompilationError {
@@ -33,21 +64,57 @@ impl CompilationError {
             sites: Vec::new(),
             notes: Vec::new(),
             has_source_site: false,
-            is_panic: false,
-            panic_site_is_inevitable: false,
+            kind: DiagnosticKind::Restriction,
         }
     }
 
-    pub(crate) fn panic(always: bool, single_site: bool) -> Self {
+    pub(crate) fn panic(
+        always: bool,
+        sites: impl ExactSizeIterator<Item = (Option<SourceLocationId>, Option<String>)>,
+    ) -> Self {
         let mut error = if always {
             Self::new("The program will panic at runtime")
         } else {
             Self::new("The program may panic at runtime")
                 .note("H2 does not support runtime panics.")
         };
-        error.is_panic = true;
-        error.panic_site_is_inevitable = always && single_site;
+        error.kind = if always && sites.len() == 1 {
+            DiagnosticKind::InevitablePanicSite
+        } else {
+            DiagnosticKind::Panic
+        };
+        error.has_source_site = true;
+        error.sites = sites
+            .map(|(location, message)| {
+                let label = message.map_or_else(
+                    || SiteLabel::Text("The panic message is unavailable.".to_owned()),
+                    SiteLabel::PanicMessage,
+                );
+                (location, label)
+            })
+            .collect();
         error
+    }
+
+    pub(crate) fn is_panic(&self) -> bool {
+        self.kind != DiagnosticKind::Restriction
+    }
+
+    /// Keep the original classification and any reasons lost during diagnostic compilation.
+    pub(crate) fn merge_panic_sites(&self, diagnostic: &Self) -> Self {
+        let mut merged = self.clone();
+        let recovered: BTreeSet<_> = diagnostic.sites.iter().map(|(_, label)| label).collect();
+        merged.sites = diagnostic.sites.clone();
+        merged.sites.extend(
+            self.sites
+                .iter()
+                .filter(|(_, label)| !recovered.contains(label))
+                .cloned(),
+        );
+        if self.kind != diagnostic.kind || merged.sites.len() != 1 {
+            merged.kind = DiagnosticKind::Panic;
+        }
+        merged
     }
 
     pub(crate) fn note(mut self, note: impl Into<String>) -> Self {
@@ -74,10 +141,10 @@ impl CompilationError {
         }
     }
 
-    fn labels(&self) -> BTreeSet<&str> {
+    fn labels(&self) -> BTreeSet<&SiteLabel> {
         self.sites
             .iter()
-            .map(|(_, label)| label.as_str())
+            .map(|(_, label)| label)
             .filter(|label| !label.is_empty())
             .collect()
     }
@@ -99,7 +166,11 @@ impl CompilationError {
         labels: impl IntoIterator<Item = (Option<SourceLocationId>, String)>,
     ) -> Self {
         self.has_source_site = true;
-        self.sites.extend(labels);
+        self.sites.extend(
+            labels
+                .into_iter()
+                .map(|(site, label)| (site, SiteLabel::Text(label))),
+        );
         self
     }
 }
@@ -111,7 +182,7 @@ impl fmt::Display for CompilationError {
         if !labels.is_empty() {
             message.push('\n');
             for label in labels {
-                append_wrapped(&mut message, "  ", "  ", label);
+                append_wrapped(&mut message, "  ", "  ", &label.text(None));
             }
         }
         self.append_notes(&mut message);
@@ -145,6 +216,21 @@ pub(crate) fn append_wrapped(output: &mut String, prefix: &str, continuation: &s
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn conflicting_panic_reasons_preserve_both_without_claiming_an_inevitable_site() {
+        let panic = |reason: &str| {
+            CompilationError::panic(true, [(None, Some(reason.to_owned()))].into_iter())
+        };
+        let original = panic("original");
+        let merged = original.merge_panic_sites(&panic("recovered"));
+        assert_eq!(merged.kind, DiagnosticKind::Panic);
+        assert_eq!(merged.sites.len(), 2);
+        assert_eq!(
+            original.merge_panic_sites(&original).kind,
+            DiagnosticKind::InevitablePanicSite
+        );
+    }
 
     #[test]
     fn remains_classifiable_through_context() {

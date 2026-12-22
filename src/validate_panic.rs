@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use anyhow::Result;
 
-use crate::compilation_error::{CompilationError, PANIC_MESSAGE_PREFIX};
+use crate::compilation_error::CompilationError;
 use crate::guppy_source_locations::SourceLocationId;
 
 use crate::inkwell::module::Module;
@@ -67,11 +67,7 @@ pub(crate) fn validate_no_panic_with_source<'c>(
                         };
                     }
                     b"abort" => {
-                        let label = message.map_or_else(
-                            || "The panic message is unavailable.".to_owned(),
-                            |message| format!("{PANIC_MESSAGE_PREFIX}{message:?}"),
-                        );
-                        panics.insert(block, (source_location(inst), label));
+                        panics.insert(block, (source_location(inst), message));
                         break;
                     }
                     _ => {}
@@ -126,9 +122,7 @@ pub(crate) fn validate_no_panic_with_source<'c>(
         // Distinct reachable aborts can make the program always panic without
         // any individual abort being inevitable.
         return Err(
-            CompilationError::panic(must_panic.contains(&entry), panics.len() == 1)
-                .with_labels(panics.into_values())
-                .into(),
+            CompilationError::panic(must_panic.contains(&entry), panics.into_values()).into(),
         );
     }
     Ok(())
@@ -137,6 +131,7 @@ pub(crate) fn validate_no_panic_with_source<'c>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::compilation_error::DiagnosticKind;
     use crate::inkwell::{context::Context, memory_buffer::MemoryBuffer};
 
     fn validate(body: &str) -> Result<()> {
@@ -178,11 +173,9 @@ mod tests {
                 unreachable",
         )
         .unwrap_err();
-        assert!(
-            !error
-                .downcast_ref::<CompilationError>()
-                .unwrap()
-                .panic_site_is_inevitable
+        assert_eq!(
+            error.downcast_ref::<CompilationError>().unwrap().kind,
+            DiagnosticKind::Panic
         );
         assert_eq!(
             error.to_string(),
@@ -222,11 +215,9 @@ mod tests {
                 unreachable",
         )
         .unwrap_err();
-        assert!(
-            error
-                .downcast_ref::<CompilationError>()
-                .unwrap()
-                .panic_site_is_inevitable
+        assert_eq!(
+            error.downcast_ref::<CompilationError>().unwrap().kind,
+            DiagnosticKind::InevitablePanicSite
         );
         assert_eq!(
             error.to_string(),
@@ -263,11 +254,9 @@ mod tests {
                 unreachable",
         )
         .unwrap_err();
-        assert!(
-            !error
-                .downcast_ref::<CompilationError>()
-                .unwrap()
-                .panic_site_is_inevitable
+        assert_eq!(
+            error.downcast_ref::<CompilationError>().unwrap().kind,
+            DiagnosticKind::Panic
         );
         assert_eq!(
             error.to_string(),
