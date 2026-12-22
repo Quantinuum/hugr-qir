@@ -4,8 +4,7 @@ from guppylang.defs import GuppyFunctionDefinition
 from hugr.package import Package
 
 from ._hugr_qir import max_loop_unroll_default
-from .hugr_to_qir import hugr_to_qir
-from .output import OutputFormat
+from .hugr_to_qir import to_qir_bytes, to_qir_str
 
 
 def _compile_entrypoint(entrypoint: Callable, *, debug_mode: bool) -> Package:
@@ -41,14 +40,11 @@ def guppy_to_qir_bytes(
     :return: QIR bitcode as bytes.
     :raises ValueError: If HUGR-to-QIR conversion or QIR validation fails.
     """
-    qir = hugr_to_qir(
+    return to_qir_bytes(
         _compile_entrypoint(entrypoint, debug_mode=debug_mode),
-        output_format=OutputFormat.BITCODE,
         validate_qir=validate_qir,
         max_loop_unroll=max_loop_unroll,
     )
-    assert isinstance(qir, bytes)  # noqa: S101
-    return qir
 
 
 def guppy_to_qir_str(
@@ -69,12 +65,8 @@ def guppy_to_qir_str(
     :return: QIR as an LLVM IR string.
     :raises ValueError: If HUGR-to-QIR conversion or QIR validation fails.
     """
-
-    qir = hugr_to_qir(
+    return to_qir_str(
         _compile_entrypoint(entrypoint, debug_mode=debug_mode),
-        output_format=OutputFormat.LLVM_IR,
         validate_qir=validate_qir,
         max_loop_unroll=max_loop_unroll,
     )
-    assert isinstance(qir, str)  # noqa: S101
-    return qir
