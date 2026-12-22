@@ -119,6 +119,14 @@ impl Default for CompileArgs {
     }
 }
 
+enum CompilationMode<'a> {
+    Normal,
+    Diagnostic {
+        sources: &'a mut GuppySourceLocations,
+        ptr_bits: u32,
+    },
+}
+
 impl CompileArgs {
     pub fn codegen_extensions(&self) -> CodegenExtsMap<'static, Hugr> {
         let pcg = QirPreludeCodegen;
@@ -389,7 +397,7 @@ impl CompileArgs {
     pub fn compile<'c>(&self, hugr: &mut Hugr, context: &'c Context) -> Result<Module<'c>> {
         let guppy_sources = GuppySourceLocations::capture(hugr);
         let suggest_debug_mode = is_guppy_without_debug_info(hugr);
-        let mut error = match self.compile_module(hugr, context, EmitDebugInfo::Exclude, None) {
+        let mut error = match self.compile_module(hugr, context, CompilationMode::Normal) {
             Ok(module) => return Ok(module),
             Err(error) => error,
         };
@@ -412,22 +420,29 @@ impl CompileArgs {
         &self,
         hugr: &mut Hugr,
         context: &'c Context,
-        debug_info: EmitDebugInfo,
-        mut sources: Option<&mut GuppySourceLocations>,
+        mode: CompilationMode<'_>,
     ) -> Result<Module<'c>> {
-        self.prepare_hugr(hugr, sources.as_deref_mut())?;
+        let (debug_info, sources) = match mode {
+            CompilationMode::Normal => (EmitDebugInfo::Exclude, None),
+            CompilationMode::Diagnostic { sources, ptr_bits } => {
+                (EmitDebugInfo::Include { ptr_bits }, Some(sources))
+            }
+        };
+        let track_sources = sources.is_some();
+        self.prepare_hugr(hugr, sources)?;
         let module = self.hugr_to_llvm_with_debug_info(hugr, context, debug_info)?;
 
         let target = self.optimize_module_llvm(&module)?;
         validate_integer_division(&module)?;
-        match sources.as_ref() {
-            Some(_) => validate_no_panic_with_source(&module, SourceLocationId::from_instruction)?,
-            None => validate_no_panic(&module)?,
+        if track_sources {
+            validate_no_panic_with_source(&module, SourceLocationId::from_instruction)?;
+        } else {
+            validate_no_panic(&module)?;
         }
         let operations = validate_outputs(
             &module,
             self.max_loop_unroll,
-            sources.is_some().then_some(&*hugr),
+            track_sources.then_some(&*hugr),
         )?;
         lower_resource_selects_and_phis(&module, &target, self.max_loop_unroll)?;
         lower_float_selects_and_phis(&module, &target)?;
@@ -458,8 +473,7 @@ impl CompileArgs {
             .compile_module(
                 hugr,
                 &context,
-                EmitDebugInfo::Include { ptr_bits },
-                Some(sources),
+                CompilationMode::Diagnostic { sources, ptr_bits },
             )
             .err()?;
         let expected = diagnostic.downcast_ref::<CompilationError>();
