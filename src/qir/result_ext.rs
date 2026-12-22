@@ -14,6 +14,7 @@ use std::num::NonZeroU32;
 use tket_qsystem::extension::result::{ResultArgs, ResultOp, ResultOpDef, SimpleArgs};
 
 use super::array_codegen::load_array_elements;
+use crate::compilation_error::CompilationError;
 
 fn emit_tag<'c, H: HugrView<Node = Node>>(
     context: &mut EmitFuncContext<'c, '_, H>,
@@ -138,9 +139,11 @@ impl QirCodegenExtension {
                 )?;
                 args.outputs.finish(context.builder(), [])
             }
-            ResultOpDef::F64 | ResultOpDef::ArrF64 => {
-                bail!("Float output is not supported on H2 hardware")
-            }
+            ResultOpDef::F64 | ResultOpDef::ArrF64 => Err(CompilationError::new(
+                "Float output is not supported on H2 hardware.",
+            )
+            .label(None, "This output contains a floating-point value.")
+            .into()),
             ResultOpDef::ArrBool => {
                 let length = array_length(&result_op)?;
                 let [array] = args
@@ -274,11 +277,11 @@ mod test {
         )
         .err()
         .unwrap();
-        let err = format!("{err:#}");
-
-        assert!(
-            err.contains("Float output is not supported on H2 hardware"),
-            "{err}"
+        let error = err.downcast_ref::<super::CompilationError>().unwrap();
+        assert!(error.has_source_site);
+        assert_eq!(
+            error.summary,
+            "Float output is not supported on H2 hardware."
         );
     }
 }

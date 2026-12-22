@@ -41,6 +41,7 @@ def test_windows_debug_locations() -> None:
 
 # Wheel tests skip exact snapshots but still check the failing operations.
 EXPRESSIONS = {
+    "float-output": 'output("score"',
     "tag-duplicates": 'output("duplicated"',
     "runtime-divisor": "shot // random",
     "rng-random-advance": "r.random_advance",
