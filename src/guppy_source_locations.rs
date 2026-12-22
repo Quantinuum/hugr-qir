@@ -132,6 +132,15 @@ impl GuppySourceLocations {
         }
     }
 
+    fn user_site(&self, site: SourceLocationId) -> Option<SourceLocationId> {
+        let location = self.locations.get(site.0)?;
+        if location.is_guppy_standard_library {
+            location.call_site
+        } else {
+            Some(site)
+        }
+    }
+
     fn retain_loop_lines(&self, error: &mut CompilationError) {
         // Show where an inlined condition is called before unrelated body operations.
         if let Some(&(Some(site), SiteLabel::LoopExitCondition)) = error.sites.first()
@@ -147,18 +156,11 @@ impl GuppySourceLocations {
         }
         let mut lines = BTreeSet::new();
         error.sites.retain_mut(|(site, _)| {
-            let Some(location) = site.and_then(|id| self.locations.get(id.0)) else {
+            let Some(id) = site.and_then(|id| self.user_site(id)) else {
                 return false;
             };
-            let location = if location.is_guppy_standard_library {
-                let Some(caller) = location.call_site else {
-                    return false;
-                };
-                *site = Some(caller);
-                &self.locations[caller.0]
-            } else {
-                location
-            };
+            *site = Some(id);
+            let location = &self.locations[id.0];
             lines.len() < 2 && lines.insert((&location.file, location.line))
         });
     }

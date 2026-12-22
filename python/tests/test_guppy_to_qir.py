@@ -5,8 +5,10 @@ import pytest
 from click.testing import CliRunner
 from guppylang import guppy, qubit
 from guppylang.defs import GuppyFunctionDefinition
+from guppylang.std.angles import angle
 from guppylang.std.builtins import output
 from guppylang.std.platform import panic
+from guppylang.std.qsystem.utils import get_current_shot
 from guppylang.std.quantum import h, measure
 from hugr_qir.cli import hugr_qir
 from hugr_qir.guppy_to_qir import guppy_to_qir_bytes, guppy_to_qir_str
@@ -288,6 +290,28 @@ def test_loop_calling_bounded_recursion() -> None:
     assert "while coin():" in message
     assert "^ Loop exit condition." in message
     assert "Call cycle" not in message
+
+
+def test_recursion_condition_in_standard_library() -> None:
+    @guppy
+    @no_type_check
+    def repeat(q: qubit, theta: angle, target: angle) -> None:
+        h(q)
+        if theta == target:
+            return None
+        return repeat(q, theta + angle(1.0), target)
+
+    @guppy
+    @no_type_check
+    def main() -> None:
+        q = qubit()
+        repeat(q, angle(0.0), angle(float(get_current_shot())))
+        output("q", measure(q).read())
+
+    message = compilation_failure(guppy_to_qir_str, main, debug_mode=True)
+    assert "if theta == target:" in message
+    assert "^ Recursion condition." in message
+    assert "Guppy standard library" not in message
 
 
 def test_long_call_cycle_limits_excerpts(tmp_path: Path) -> None:

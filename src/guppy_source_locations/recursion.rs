@@ -168,6 +168,7 @@ impl GuppySourceLocations {
         let mut sites = Vec::new();
         if chain.len() < 2 * SIDE
             && let Some(&(Some(site), SiteLabel::LoopExitCondition)) = error.sites.first()
+            && let Some(site) = self.user_site(site)
             && !chain.iter().any(|call| call.site == site)
         {
             sites.push((Some(site), SiteLabel::RecursionCondition));
