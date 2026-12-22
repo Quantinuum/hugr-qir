@@ -14,12 +14,29 @@ from tests.unsupported_examples import compilation_failure
 
 
 def _normalize_debug_locations(message: str) -> str:
+    # Keep backslashes in quoted source and panic messages intact.
+    message = "\n".join(
+        line.replace("\\", "/")
+        if line.startswith(("  --> ", "  At ", "    ["))
+        else line
+        for line in message.split("\n")
+    )
     # Normalize Guppy's installation path before the checkout path.
     directory = Path(str(files("guppylang")))
     message = message.replace(f"{directory.resolve().as_posix()}/", "guppylang/")
     message = message.replace(f"{directory.as_posix()}/", "guppylang/")
     repository = GUPPY_EXAMPLES_DIR.resolve().parent
     return message.replace(f"{repository.as_posix()}/", "")
+
+
+def test_windows_debug_locations() -> None:
+    example = (GUPPY_EXAMPLES_DIR.resolve() / "loop.py").as_posix().replace("/", "\\")
+    library = Path(str(files("guppylang"))).as_posix().replace("/", "\\")
+    source = r'10 |     panic("a\nb")'
+    message = f"  --> {example}:10:5\n{source}\n    [1] {library}\\std\\num.py:42"
+    assert _normalize_debug_locations(message) == (
+        f"  --> guppy_examples/loop.py:10:5\n{source}\n    [1] guppylang/std/num.py:42"
+    )
 
 
 # Wheel tests skip exact snapshots but still check the failing operations.
