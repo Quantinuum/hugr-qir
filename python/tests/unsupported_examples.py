@@ -1,6 +1,9 @@
+from collections.abc import Generator
+from contextlib import contextmanager
 from functools import partial
 from importlib.resources import files
 from pathlib import Path
+from typing import Literal
 
 import pytest
 from hugr_qir.guppy_to_qir import guppy_to_qir_str
@@ -15,6 +18,17 @@ from tests.hugr_generation import (
 )
 
 UNSUPPORTED_SNAPSHOT_DIR = Path(__file__).parent / "snapshots" / "unsupported"
+
+
+@contextmanager
+def expect_panic(
+    certainty: Literal["may", "will"], reason: str
+) -> Generator[None, None, None]:
+    with pytest.raises(
+        ValueError, match=f"The program {certainty} panic at runtime"
+    ) as error:
+        yield
+    assert f'Code can panic with message: "{reason}"' in str(error.value)
 
 
 def _normalize_debug_locations(message: str) -> str:
