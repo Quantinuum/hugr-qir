@@ -133,7 +133,7 @@ impl GuppySourceLocations {
         }
         for (location, annotations) in fallback {
             if let Some((file, line)) = location {
-                write!(message, "\n\n  At {file}:{line}").unwrap();
+                write!(message, "\n\n  At {}:{line}", display_line(file)).unwrap();
             } else if annotations
                 .iter()
                 .any(|annotation| !annotation.label.is_empty() || annotation.origin.is_some())
@@ -153,7 +153,7 @@ impl GuppySourceLocations {
         if !origins.is_empty() {
             message.push_str("\n\n  Guppy standard library origins");
             for ((file, line), index) in origins {
-                write!(message, "\n    [{index}] {file}:{line}").unwrap();
+                write!(message, "\n    [{index}] {}:{line}", display_line(file)).unwrap();
             }
         }
         error.append_notes(&mut message);
@@ -191,7 +191,13 @@ fn append_source_excerpt<'a>(
             continue;
         };
         if previous_excerpt_line.is_none() {
-            write!(message, "\n\n  --> {file}:{line}:{}", first_column + 1).unwrap();
+            write!(
+                message,
+                "\n\n  --> {}:{line}:{}",
+                display_line(file),
+                first_column + 1
+            )
+            .unwrap();
             write!(message, "\n{:width$} |", "").unwrap();
         } else if previous_excerpt_line.is_some_and(|previous| first > previous + 1) {
             write!(message, "\n{:width$} | ...", "").unwrap();
@@ -308,7 +314,7 @@ mod tests {
         )]);
         append_source_excerpt(
             &mut message,
-            "test.py",
+            "test\nfile.py",
             source,
             &mut positions,
             &BTreeMap::new(),
@@ -317,7 +323,7 @@ mod tests {
         assert_eq!(
             message,
             concat!(
-                "\n\n  --> test.py:2:11",
+                "\n\n  --> test\\nfile.py:2:11",
                 "\n  |",
                 "\n1 | # Context",
                 "\n2 |     界(); a(); b()",
@@ -345,7 +351,7 @@ mod tests {
 
     #[test]
     fn guppy_library_location_is_reported_without_an_excerpt() {
-        let file = "guppylang/std/collections/queue.py";
+        let file = "guppylang/std/collections/queue\r.py";
         let location = SourceLocation {
             file: file.to_owned(),
             line: 124,
@@ -364,9 +370,7 @@ mod tests {
         );
         assert_eq!(
             sources.render(&error, &[]),
-            format!(
-                "The program may panic at runtime\n\n  Code can panic with message: \"test\"\n  Panic from the Guppy standard library [1]\n\n  Guppy standard library origins\n    [1] {file}:124\n\n  H2 does not support runtime panics."
-            )
+            "The program may panic at runtime\n\n  Code can panic with message: \"test\"\n  Panic from the Guppy standard library [1]\n\n  Guppy standard library origins\n    [1] guppylang/std/collections/queue\\r.py:124\n\n  H2 does not support runtime panics."
         );
     }
 }

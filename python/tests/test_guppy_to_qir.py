@@ -164,6 +164,19 @@ def test_relative_debug_filename(
         assert f"{source.name}:11" in message
 
 
+def test_fallback_escapes_control_characters_in_filenames() -> None:
+    source = UNSUPPORTED / "panic-unconditional.py"
+    package = _entrypoint(source).compile(debug_mode=True)
+    module = package.modules[0]
+    metadata = module[module.module_root].metadata
+    unit = metadata.get(HugrDebugInfo)
+    assert isinstance(unit, DICompileUnit)
+    unit.file_table[unit.file_table.index(str(source))] = "test\nfile.py"
+    metadata[HugrDebugInfo] = unit
+    message = compilation_failure(hugr_to_qir, package)
+    assert r"At test\nfile.py:11" in message
+
+
 def test_cli_source_access(tmp_path: Path) -> None:
     source = _copy_example(tmp_path, "panic-unconditional")
     binary = tmp_path / "test.hugr"
