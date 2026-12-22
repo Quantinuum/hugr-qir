@@ -248,3 +248,36 @@ def test_custom_unroll_limit() -> None:
     assert "13 |         if i % 2 == 0:" in debug
     assert "17 |         if i == 0:" in debug
     assert debug.count("^ Branch condition.") == 2  # noqa: PLR2004
+
+
+def test_loop_inside_recursive_function(tmp_path: Path) -> None:
+    source = _copy_example(
+        tmp_path,
+        "complex-recursion",
+        replace=("    x(q)", "    while measure(qubit()).read():\n        x(q)"),
+    )
+    message = compilation_failure(
+        guppy_to_qir_str, _entrypoint(source), debug_mode=True
+    )
+    assert "while measure(qubit()).read():" in message
+    assert "Call cycle" not in message
+
+
+def test_long_call_cycle_limits_excerpts(tmp_path: Path) -> None:
+    source = _copy_example(
+        tmp_path,
+        "cyclic-call-graph",
+        replace=(
+            "    c(q)",
+            (
+                "    e(q)\n\n"
+                "@guppy\ndef e(q: qubit) -> None:\n    f(q)\n\n"
+                "@guppy\ndef f(q: qubit) -> None:\n    c(q)"
+            ),
+        ),
+    )
+    message = compilation_failure(
+        guppy_to_qir_str, _entrypoint(source), debug_mode=True
+    )
+    assert "a → b → d → … → f → c → a" in message
+    assert message.count(" calls ") == 4  # noqa: PLR2004

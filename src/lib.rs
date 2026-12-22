@@ -497,7 +497,7 @@ impl CompileArgs {
         if let (Some(expected), Some(_)) = (expected, original_expected) {
             let mut enriched = expected.clone();
             if enriched.kind == DiagnosticKind::Cycle {
-                sources.refine_cycle(&mut enriched);
+                sources.refine_cycle(hugr, &mut enriched);
             }
             if let Some(location) = location {
                 if enriched.sites.is_empty() {
