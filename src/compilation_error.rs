@@ -26,7 +26,7 @@ pub(crate) enum SiteLabel {
     BranchCondition,
     RecursionCondition,
     RepeatedOperation,
-    PanicMessage(String),
+    PanicMessage(Option<String>),
     Text(String),
 }
 
@@ -42,7 +42,8 @@ impl SiteLabel {
             Self::RecursionCondition => "Recursion condition.".to_owned(),
             Self::RepeatedOperation => "Repeated operation.".to_owned(),
             Self::Text(text) => text.clone(),
-            Self::PanicMessage(message) => match excerpt {
+            Self::PanicMessage(None) => "The panic message is unavailable.".to_owned(),
+            Self::PanicMessage(Some(message)) => match excerpt {
                 Some(DiagnosticKind::InevitablePanicSite) => {
                     format!("Panics with error: {message:?}")
                 }
@@ -108,13 +109,7 @@ impl CompilationError {
         };
         error.has_source_site = true;
         error.sites = sites
-            .map(|(location, message)| {
-                let label = message.map_or_else(
-                    || SiteLabel::Text("The panic message is unavailable.".to_owned()),
-                    SiteLabel::PanicMessage,
-                );
-                (location, label)
-            })
+            .map(|(location, message)| (location, SiteLabel::PanicMessage(message)))
             .collect();
         error
     }
@@ -129,6 +124,18 @@ impl CompilationError {
     /// Keep the original classification and any reasons lost during diagnostic compilation.
     pub(crate) fn merge_panic_sites(&self, diagnostic: &Self) -> Self {
         let mut merged = self.clone();
+        if self.kind == DiagnosticKind::InevitablePanicSite
+            && self.kind == diagnostic.kind
+            && let [(site, SiteLabel::PanicMessage(original))] = merged.sites.as_mut_slice()
+            && let [(location, SiteLabel::PanicMessage(recovered))] = diagnostic.sites.as_slice()
+            && (original.is_none() || recovered.is_none())
+        {
+            *site = location.or(*site);
+            if original.is_none() {
+                original.clone_from(recovered);
+            }
+            return merged;
+        }
         let recovered: BTreeSet<_> = diagnostic.sites.iter().map(|(_, label)| label).collect();
         merged.sites = diagnostic.sites.clone();
         merged.sites.extend(
@@ -242,6 +249,19 @@ pub(crate) fn append_wrapped(output: &mut String, prefix: &str, continuation: &s
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_known_reason_is_enough_for_a_single_inevitable_panic() {
+        let unknown = CompilationError::panic(true, [(None, None)].into_iter());
+        let known = CompilationError::panic(true, [(None, Some("reason".into()))].into_iter());
+        for merged in [
+            unknown.merge_panic_sites(&known),
+            known.merge_panic_sites(&unknown),
+        ] {
+            assert_eq!(merged.kind, DiagnosticKind::InevitablePanicSite);
+            assert_eq!(merged.sites, known.sites);
+        }
+    }
 
     #[test]
     fn conflicting_panic_reasons_preserve_both_without_claiming_an_inevitable_site() {
