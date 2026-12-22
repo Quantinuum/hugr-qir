@@ -9,9 +9,8 @@ target triple = "aarch64-unknown-linux-gnu"
 @3 = private unnamed_addr constant [17 x i8] c"random_nr2___INT\00", align 1
 @4 = private unnamed_addr constant [12 x i8] c"shot____INT\00", align 1
 @5 = private unnamed_addr constant [17 x i8] c"random_nr____INT\00", align 1
-@6 = private unnamed_addr constant [18 x i8] c"random_nr2____INT\00", align 1
-@7 = private unnamed_addr constant [9 x i8] c"q___BOOL\00", align 1
-@8 = private unnamed_addr constant [10 x i8] c"q2___BOOL\00", align 1
+@6 = private unnamed_addr constant [9 x i8] c"q___BOOL\00", align 1
+@7 = private unnamed_addr constant [10 x i8] c"q2___BOOL\00", align 1
 @gen_name = private unnamed_addr constant [8 x i8] c"hugr-qir", section ",qir_generator"
 @gen_version = private unnamed_addr constant [5 x i8] c"X.Y.Z", section ",qir_generator"
 
@@ -23,7 +22,7 @@ alloca_block:
   %rintb = tail call i32 @___random_int_bounded(i32 10)
   %rint = tail call i32 @___random_int()
   %0 = zext i32 %rintb to i64
-  %1 = zext i32 %rint to i64
+  %1 = sext i32 %rint to i64
   tail call void @__quantum__qis__phasedx__body(double 0x3FF921FB54442D18, double 0xBFF921FB54442D18, ptr null)
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr null)
   tail call void @__quantum__qis__mz__body(ptr null, ptr null)
@@ -34,7 +33,6 @@ alloca_block:
   tail call void @__quantum__rt__int_record_output(i64 %1, ptr nonnull @3)
   tail call void @__quantum__rt__int_record_output(i64 %shot, ptr nonnull @4)
   tail call void @__quantum__rt__int_record_output(i64 %0, ptr nonnull @5)
-  tail call void @__quantum__rt__int_record_output(i64 %1, ptr nonnull @6)
   %urem.quotient = udiv i32 %rintb, 3
   %urem.product = mul i32 %urem.quotient, 3
   %urem.lowered = sub i32 %rintb, %urem.product
@@ -50,18 +48,18 @@ LeafBlock:                                        ; preds = %NodeBlock
 
 bb:                                               ; preds = %LeafBlock
   tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 1 to ptr))
-  br label %panic_if_0206
+  br label %panic_if_0205
 
 bb0:                                              ; preds = %LeafBlock
   tail call void @__quantum__qis__phasedx__body(double 0x3FF921FB54442D18, double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 1 to ptr))
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 1 to ptr))
   tail call void @__quantum__qis__phasedx__body(double 0x400921FB54442D18, double 0.000000e+00, ptr nonnull inttoptr (i64 1 to ptr))
-  br label %panic_if_0206
+  br label %panic_if_0205
 
-panic_if_0206:                                    ; preds = %bb, %bb0, %bb5
+panic_if_0205:                                    ; preds = %bb, %bb0, %bb5
   tail call void @__quantum__qis__mz__body(ptr nonnull inttoptr (i64 1 to ptr), ptr nonnull inttoptr (i64 1 to ptr))
   %3 = tail call i1 @__quantum__rt__read_result(ptr nonnull inttoptr (i64 1 to ptr))
-  tail call void @__quantum__rt__bool_record_output(i1 %3, ptr nonnull @7)
+  tail call void @__quantum__rt__bool_record_output(i1 %3, ptr nonnull @6)
   %4 = icmp ult i32 %rintb, 3
   br i1 %4, label %bb7, label %bb6
 
@@ -83,20 +81,20 @@ bb3:                                              ; preds = %bb1
 bb4:                                              ; preds = %bb2, %bb1, %bb3, %bb7
   tail call void @__quantum__qis__mz__body(ptr nonnull inttoptr (i64 2 to ptr), ptr nonnull inttoptr (i64 2 to ptr))
   %7 = tail call i1 @__quantum__rt__read_result(ptr nonnull inttoptr (i64 2 to ptr))
-  tail call void @__quantum__rt__bool_record_output(i1 %7, ptr nonnull @8)
+  tail call void @__quantum__rt__bool_record_output(i1 %7, ptr nonnull @7)
   ret void
 
 bb5:                                              ; preds = %NodeBlock
   tail call void @__quantum__qis__phasedx__body(double 0x3FF921FB54442D18, double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 1 to ptr))
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 1 to ptr))
-  br label %panic_if_0206
+  br label %panic_if_0205
 
-bb6:                                              ; preds = %panic_if_0206
+bb6:                                              ; preds = %panic_if_0205
   %8 = add i32 %rintb, -3
   %9 = icmp ult i32 %8, 3
   br i1 %9, label %bb2, label %bb1
 
-bb7:                                              ; preds = %panic_if_0206
+bb7:                                              ; preds = %panic_if_0205
   tail call void @__quantum__qis__phasedx__body(double 0x3FF921FB54442D18, double 0xBFF921FB54442D18, ptr nonnull inttoptr (i64 2 to ptr))
   tail call void @__quantum__qis__rz__body(double 0x400921FB54442D18, ptr nonnull inttoptr (i64 2 to ptr))
   br label %bb4

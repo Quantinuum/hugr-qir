@@ -1,15 +1,15 @@
 //! Removes redundant signed-to-unsigned checks on values whose producers have
 //! an unsigned runtime contract.
 //!
-//! Guppy currently types the integer results of the qsystem shot and random
-//! operations as signed integers. Converting those results to `nat` therefore
+//! Guppy types the qsystem shot counter and bounded random results as
+//! signed integers. Converting those results to `nat` therefore
 //! emits [`IntOpDef::is_to_u`], whose LLVM lowering checks for a negative value
 //! and panics. When the result is subsequently consumed in a signed context,
 //! Guppy also emits [`IntOpDef::iu_to_s`], adding an upper-bound check. The
 //! runtime operations actually return unsigned values, so the signed-to-unsigned
 //! check is unnecessary. The reverse check is redundant only when the producer's
-//! entire range fits the signed destination: a random `u32` fits in signed i64,
-//! but not in signed i32.
+//! entire range fits the signed destination. A bounded random result can
+//! require 32 unsigned bits and fits in a signed i64 after zero extension.
 //!
 //! HUGR integer types do not encode signedness. This pass consequently rewrites
 //! only conversion paths whose provenance is one of the exact qsystem operations
@@ -34,8 +34,8 @@ use tket_qsystem::extension::{random::RandomOp, utils::UtilsOp};
 /// pattern containing a signed width extension:
 ///
 /// ```text
-/// GetCurrentShot ------------------------------> is_to_u
-/// RandomInt/RandomIntBounded -> iwiden_s<5, 6> -> is_to_u
+/// GetCurrentShot -> is_to_u
+/// RandomIntBounded -> iwiden_s<5, 6> -> is_to_u
 /// ```
 ///
 /// Every `iwiden_s` directly fed by one of these producers is changed to
@@ -120,8 +120,8 @@ fn is_int_op<H: HugrView<Node = Node>>(hugr: &H, node: Node, expected: IntOpDef)
     concrete_int_op(hugr, node).is_some_and(|op| op.def == expected)
 }
 
-/// Number of bits needed for the producer's unsigned range. All three H2
-/// operations return values in [0, 2^32), including the i64 shot counter.
+/// Number of bits needed for the bounded RNG result or the i64 shot
+/// counter, both of which have an unsigned 32-bit range.
 fn known_unsigned_output_bits<H: HugrView<Node = Node>>(
     hugr: &H,
     node: Node,
@@ -131,10 +131,8 @@ fn known_unsigned_output_bits<H: HugrView<Node = Node>>(
         return None;
     }
     let op = hugr.get_optype(node);
-    (matches!(
-        RandomOp::from_optype(op),
-        Some(RandomOp::RandomInt | RandomOp::RandomIntBounded)
-    ) || matches!(UtilsOp::from_optype(op), Some(UtilsOp::GetCurrentShot)))
+    (RandomOp::from_optype(op) == Some(RandomOp::RandomIntBounded)
+        || UtilsOp::from_optype(op) == Some(UtilsOp::GetCurrentShot))
     .then_some(32)
 }
 
@@ -252,7 +250,7 @@ mod tests {
     }
 
     #[test]
-    fn treats_all_rng_widening_paths_as_unsigned() {
+    fn preserves_signed_random_widening_and_conversion_checks() {
         let random_op = RandomOp::RandomInt.to_extension_op().unwrap();
         let context_type = random_op.signature().input()[0].clone();
         let mut builder = FunctionBuilder::new(
@@ -285,78 +283,72 @@ mod tests {
             RemoveKnownNonNegativeChecksPass::default()
                 .run(&mut hugr)
                 .unwrap(),
-            2
+            0
         );
-        assert_eq!(count_int_op(&hugr, IntOpDef::is_to_u), 0);
-        assert_eq!(count_int_op(&hugr, IntOpDef::iu_to_s), 0);
-        assert_eq!(count_int_op(&hugr, IntOpDef::iwiden_s), 0);
-        assert_eq!(count_int_op(&hugr, IntOpDef::iwiden_u), 1);
+        assert_eq!(count_int_op(&hugr, IntOpDef::is_to_u), 1);
+        assert_eq!(count_int_op(&hugr, IntOpDef::iu_to_s), 1);
+        assert_eq!(count_int_op(&hugr, IntOpDef::iwiden_s), 1);
+        assert_eq!(count_int_op(&hugr, IntOpDef::iwiden_u), 0);
         hugr.validate().unwrap();
     }
 
     #[test]
-    fn rng_round_trip_requires_a_sufficient_signed_width() {
-        for bounded in [false, true] {
-            for log_width in [5_u8, 6] {
-                let random_op = RandomOp::RandomInt.to_extension_op().unwrap();
-                let context_type = random_op.signature().input()[0].clone();
-                let mut builder = FunctionBuilder::new(
-                    "rng_round_trip",
-                    Signature::new(
-                        vec![context_type.clone(), int_type(5)],
-                        vec![
-                            int_type(u64::from(log_width)),
-                            int_type(u64::from(log_width)),
-                            context_type,
-                        ],
-                    ),
-                )
+    fn bounded_rng_round_trip_requires_a_sufficient_signed_width() {
+        for log_width in [5_u8, 6] {
+            let random_op = RandomOp::RandomIntBounded.to_extension_op().unwrap();
+            let context_type = random_op.signature().input()[0].clone();
+            let mut builder = FunctionBuilder::new(
+                "rng_round_trip",
+                Signature::new(
+                    vec![context_type.clone(), int_type(5)],
+                    vec![
+                        int_type(u64::from(log_width)),
+                        int_type(u64::from(log_width)),
+                        context_type,
+                    ],
+                ),
+            )
+            .unwrap();
+            let [context, bound] = builder.input_wires_arr();
+            let [random, context] = builder.add_random_int_bounded(context, bound).unwrap();
+            let value = if log_width == 6 {
+                builder
+                    .add_dataflow_op(IntOpDef::iwiden_s.with_two_log_widths(5, 6), [random])
+                    .unwrap()
+                    .out_wire(0)
+            } else {
+                random
+            };
+            let converted = builder
+                .add_dataflow_op(IntOpDef::is_to_u.with_log_width(log_width), [value])
+                .unwrap()
+                .out_wire(0);
+            let round_trip = builder
+                .add_dataflow_op(IntOpDef::iu_to_s.with_log_width(log_width), [converted])
+                .unwrap()
+                .out_wire(0);
+            // Exercise both a direct unsigned consumer and the signed path.
+            let mut hugr = builder
+                .finish_hugr_with_outputs([converted, round_trip, context])
                 .unwrap();
-                let [context, bound] = builder.input_wires_arr();
-                let [random, context] = if bounded {
-                    builder.add_random_int_bounded(context, bound).unwrap()
-                } else {
-                    builder.add_random_int(context).unwrap()
-                };
-                let value = if log_width == 6 {
-                    builder
-                        .add_dataflow_op(IntOpDef::iwiden_s.with_two_log_widths(5, 6), [random])
-                        .unwrap()
-                        .out_wire(0)
-                } else {
-                    random
-                };
-                let converted = builder
-                    .add_dataflow_op(IntOpDef::is_to_u.with_log_width(log_width), [value])
-                    .unwrap()
-                    .out_wire(0);
-                let round_trip = builder
-                    .add_dataflow_op(IntOpDef::iu_to_s.with_log_width(log_width), [converted])
-                    .unwrap()
-                    .out_wire(0);
-                // Exercise both a direct unsigned consumer and the signed path.
-                let mut hugr = builder
-                    .finish_hugr_with_outputs([converted, round_trip, context])
-                    .unwrap();
-                let pass = RemoveKnownNonNegativeChecksPass::default();
-                assert_eq!(
-                    pass.run(&mut hugr).unwrap(),
-                    if log_width == 6 { 2 } else { 1 }
-                );
-                assert_eq!(count_int_op(&hugr, IntOpDef::is_to_u), 0);
-                assert_eq!(
-                    count_int_op(&hugr, IntOpDef::iu_to_s),
-                    usize::from(log_width == 5)
-                );
-                assert_eq!(count_int_op(&hugr, IntOpDef::iwiden_s), 0);
-                assert_eq!(
-                    count_int_op(&hugr, IntOpDef::iwiden_u),
-                    usize::from(log_width == 6)
-                );
-                hugr.validate().unwrap();
-                assert_eq!(pass.run(&mut hugr).unwrap(), 0);
-                hugr.validate().unwrap();
-            }
+            let pass = RemoveKnownNonNegativeChecksPass::default();
+            assert_eq!(
+                pass.run(&mut hugr).unwrap(),
+                if log_width == 6 { 2 } else { 1 }
+            );
+            assert_eq!(count_int_op(&hugr, IntOpDef::is_to_u), 0);
+            assert_eq!(
+                count_int_op(&hugr, IntOpDef::iu_to_s),
+                usize::from(log_width == 5)
+            );
+            assert_eq!(count_int_op(&hugr, IntOpDef::iwiden_s), 0);
+            assert_eq!(
+                count_int_op(&hugr, IntOpDef::iwiden_u),
+                usize::from(log_width == 6)
+            );
+            hugr.validate().unwrap();
+            assert_eq!(pass.run(&mut hugr).unwrap(), 0);
+            hugr.validate().unwrap();
         }
     }
 
