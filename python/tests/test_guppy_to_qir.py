@@ -11,7 +11,6 @@ from guppylang.std.quantum import h, measure
 from hugr_qir.cli import hugr_qir
 from hugr_qir.guppy_to_qir import guppy_to_qir_bytes, guppy_to_qir_str
 from hugr_qir.hugr_to_qir import hugr_to_qir
-from hugr_qir.output import OutputFormat
 
 from tests.hugr_generation import GUPPY_EXAMPLES_DIR, load_py_module_from_path
 from tests.unsupported_examples import compilation_failure
@@ -19,22 +18,6 @@ from tests.unsupported_examples import compilation_failure
 FEATURES = (GUPPY_EXAMPLES_DIR / "guppy-features").resolve()
 UNSUPPORTED = FEATURES / "unsupported"
 GUPPY_SOURCE_WARNING = "Warning: Guppy source locations may be inaccurate"
-
-
-@guppy
-@no_type_check
-def main() -> None:
-    q0 = qubit()
-    q1 = qubit()
-
-    h(q0)
-    h(q1)
-
-    b0 = measure(q0).read()
-    b1 = measure(q1).read()
-    b2 = b0 ^ b1
-
-    output("0", b2)
 
 
 def _entrypoint(path: Path) -> GuppyFunctionDefinition:
@@ -235,14 +218,6 @@ def test_panic_omits_call_site_when_multiple_calls_share_the_panic_location(
     assert "The program will panic at runtime" in diagnostic
     assert 'Panics with error: "Array element is already borrowed"' in diagnostic
     assert "Call leading to the reported panic." not in diagnostic
-
-
-def test_debug_mode_compiles_valid_qir() -> None:
-    ir = hugr_to_qir(main.compile(), output_format=OutputFormat.LLVM_IR)
-    assert len(ir) > 10  # noqa: PLR2004
-    ir = guppy_to_qir_str(main, debug_mode=True)
-    assert "!dbg" not in ir
-    assert "!llvm.dbg.cu" not in ir
 
 
 def test_debug_mode_locates_duplicate_output_after_unrolling() -> None:

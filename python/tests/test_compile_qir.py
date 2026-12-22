@@ -1,4 +1,5 @@
 import re
+from collections.abc import Callable
 from importlib.metadata import version
 from typing import no_type_check
 
@@ -7,8 +8,8 @@ from guppylang import guppy, qubit
 from guppylang.std.builtins import output
 from guppylang.std.quantum import h, measure
 from hugr_qir.guppy_to_qir import guppy_to_qir_bytes, guppy_to_qir_str
-from hugr_qir.hugr_to_qir import to_qir_str
-from hugr_qir.output import GENERATOR_SECTION
+from hugr_qir.hugr_to_qir import hugr_to_qir, to_qir_str
+from hugr_qir.output import GENERATOR_SECTION, OutputFormat
 
 
 @guppy
@@ -36,19 +37,25 @@ def rustify_version(version_str: str) -> str:
 
 def test_hugr_package_to_qir() -> None:
     qir = to_qir_str(hugr_package)
+    assert qir == hugr_to_qir(hugr_package, output_format=OutputFormat.LLVM_IR)
     assert len(qir) > 10  # noqa: PLR2004
 
 
-def test_guppy_entrypoint_to_qir() -> None:
-    qir = guppy_to_qir_str(main)
+@pytest.mark.parametrize("debug_mode", [False, True])
+def test_guppy_entrypoint_to_qir(*, debug_mode: bool) -> None:
+    ir = guppy_to_qir_str(main, debug_mode=debug_mode)
+    assert len(ir) > 10  # noqa: PLR2004
+    assert "!dbg" not in ir
+    assert "!llvm.dbg.cu" not in ir
+    bitcode = guppy_to_qir_bytes(main, debug_mode=debug_mode)
+    assert isinstance(bitcode, bytes)
+    assert len(bitcode) > 10  # noqa: PLR2004
 
-    assert len(qir) > 10  # noqa: PLR2004
 
-
-def test_guppy_entrypoint_to_qir_bytes() -> None:
-    qir = guppy_to_qir_bytes(main)
-
-    assert len(qir) > 10  # noqa: PLR2004
+@pytest.mark.parametrize("convert", [guppy_to_qir_str, guppy_to_qir_bytes])
+def test_rejects_plain_python_functions(convert: Callable) -> None:
+    with pytest.raises(ValueError, match="not a Guppy entrypoint"):
+        convert(lambda: None)
 
 
 def test_generated_qir_uses_qir_1_runtime_contracts(
