@@ -1,4 +1,7 @@
-use std::{io::Write, path::Path};
+use std::{
+    io::Write,
+    path::{Path, PathBuf},
+};
 
 use anyhow::Result;
 use clap::Parser;
@@ -63,6 +66,10 @@ pub struct Cli {
 
     #[arg(long, help = "Optional path to WASM binary file")]
     pub wasm_file: Option<String>,
+
+    /// Trusted directory for diagnostic source excerpts. May be repeated.
+    #[arg(long = "source-root")]
+    pub source_roots: Vec<PathBuf>,
 }
 
 #[derive(clap::ValueEnum, Clone, Debug, Copy)]
@@ -166,6 +173,7 @@ impl Cli {
             opt_level: self.optimization_level.unwrap_or(default_args.opt_level),
             max_loop_unroll: self.max_loop_unroll,
             wasm_file: self.wasm_file.clone(),
+            source_roots: self.source_roots.clone(),
         }
     }
 

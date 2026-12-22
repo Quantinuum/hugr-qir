@@ -38,6 +38,8 @@ Options:
   -o, --output PATH               Name of output file (optional)
   -w, --wasm-file PATH            Name of wasm binary file to link against
                                   (optional)
+  --source-root DIRECTORY         Trusted directory for diagnostic source
+                                  excerpts. May be repeated.
   --version                       Show the version and exit.
   -h, --help                      Show this message and exit.
   ```

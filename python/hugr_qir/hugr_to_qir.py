@@ -1,4 +1,5 @@
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 
 from hugr.package import Package
@@ -20,13 +21,13 @@ def hugr_to_qir(  # noqa: PLR0913
     target: str = compile_target_default(),
     opt_level: str = opt_level_default(),
     max_loop_unroll: int = max_loop_unroll_default(),
+    source_roots: Sequence[Path] = (),
     output_format: OutputFormat = OutputFormat.BASE64,
     wasm_file: Path | None = None,
 ) -> str | bytes:
     """A function for converting hugr to qir (llvm bitcode)
 
-    Compilation errors use available Guppy debug locations and include annotated
-    excerpts from user code when the files are available. Use
+    Compilation errors use available Guppy debug locations. Use
     ``with_minimal_opt().compile(debug_mode=True)`` for accurate locations across files.
 
     :param hugr: HUGR in binary format
@@ -42,6 +43,8 @@ def hugr_to_qir(  # noqa: PLR0913
     :param output_format: Output format, see OutputFormat enum
      for available options
     :param wasm_file: Optional path to WASM binary file
+    :param source_roots: Trusted directories for source excerpts. By default,
+        diagnostics show locations without reading source files.
     :returns: QIR corresponding to the HUGR input in format given
      by `output_format`
     """
@@ -69,6 +72,7 @@ def hugr_to_qir(  # noqa: PLR0913
             tmp_infile_path,
             tmp_outfile_path,
             wasm_file,
+            source_roots,
         )
 
         read_mode = "rb" if output_format == OutputFormat.BITCODE else "r"
@@ -82,6 +86,7 @@ def to_qir_str(
     *,
     validate_qir: bool = True,
     max_loop_unroll: int = max_loop_unroll_default(),
+    source_roots: Sequence[Path] = (),
 ) -> str:
     """
     Converts hugr package to qir str
@@ -93,6 +98,8 @@ def to_qir_str(
     :param validate_qir: Whether to validate the created QIR
     :type validate_qir: bool
     :param max_loop_unroll: Maximum statically-known loop trip count to fully unroll
+    :param source_roots: Trusted directories for source excerpts. By default,
+        diagnostics show locations without reading source files.
     :return: QIR corresponding to the HUGR input as str
     :rtype: str
     """
@@ -102,6 +109,7 @@ def to_qir_str(
         output_format=OutputFormat.LLVM_IR,
         validate_qir=validate_qir,
         max_loop_unroll=max_loop_unroll,
+        source_roots=source_roots,
     )
     assert isinstance(qir_str, str)  # noqa: S101
     return qir_str
@@ -112,6 +120,7 @@ def to_qir_bytes(
     *,
     validate_qir: bool = True,
     max_loop_unroll: int = max_loop_unroll_default(),
+    source_roots: Sequence[Path] = (),
 ) -> bytes:
     """
     Converts hugr package to qir bytes.
@@ -123,6 +132,8 @@ def to_qir_bytes(
     :param validate_qir: Whether to validate the created QIR
     :type validate_qir: bool
     :param max_loop_unroll: Maximum statically-known loop trip count to fully unroll
+    :param source_roots: Trusted directories for source excerpts. By default,
+        diagnostics show locations without reading source files.
     :return: QIR corresponding to the HUGR input as bytes
     :rtype: bytes
     """
@@ -132,6 +143,7 @@ def to_qir_bytes(
         output_format=OutputFormat.BITCODE,
         validate_qir=validate_qir,
         max_loop_unroll=max_loop_unroll,
+        source_roots=source_roots,
     )
     assert isinstance(qir_bytes, bytes)  # noqa: S101
     return qir_bytes

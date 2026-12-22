@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::num::NonZero;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use anyhow::anyhow;
@@ -98,6 +99,8 @@ pub struct CompileArgs {
     /// unroll pass. All loops must be eliminated before QIR emission.
     pub max_loop_unroll: usize,
     pub wasm_file: Option<String>,
+    /// Trusted directories for diagnostic excerpts. Empty disables source reads.
+    pub source_roots: Vec<PathBuf>,
 }
 
 impl Default for CompileArgs {
@@ -111,6 +114,7 @@ impl Default for CompileArgs {
             opt_level: CliOptimizationLevel::Aggressive,
             max_loop_unroll: DEFAULT_MAX_LOOP_UNROLL,
             wasm_file: None,
+            source_roots: Vec::new(),
         }
     }
 }
@@ -474,7 +478,9 @@ impl CompileArgs {
                     == panic.sites.first().map(|(_, label)| label);
             enriched.sites = panic.sites.clone();
             let enriched = enriched.with_labels(missing_reasons.cloned());
-            return Some(CompilationError::new(sources.render(&enriched)).into());
+            return Some(
+                CompilationError::new(sources.render(&enriched, &self.source_roots)).into(),
+            );
         }
         let same_failure = match (expected, original_expected) {
             (Some(expected), Some(original)) => expected.matches(original),
@@ -495,10 +501,10 @@ impl CompileArgs {
                     }
                 }
             }
-            Some(CompilationError::new(sources.render(&enriched)).into())
+            Some(CompilationError::new(sources.render(&enriched, &self.source_roots)).into())
         } else {
             let error = CompilationError::new(original.to_string()).at(location);
-            location.map(|_| diagnostic.context(sources.render(&error)))
+            location.map(|_| diagnostic.context(sources.render(&error, &self.source_roots)))
         }
     }
 }

@@ -38,13 +38,19 @@ call that leads to the panic.
 
 If you already have a Guppy entry point such as `main`, regenerate its HUGR with
 `with_minimal_opt().compile(debug_mode=True)`. The Python API reads the debug
-information from either a HUGR package or its serialized bytes.
+information from either a HUGR package or its serialized bytes. By default,
+diagnostics show filenames and line numbers without opening local files.
+To include excerpts, specify trusted directories in `source_roots` or repeat
+`--source-root` on the CLI. Only include directories whose contents can safely
+appear in error messages. These examples trust the current directory.
 
 ```python
+from pathlib import Path
+
 from hugr_qir.hugr_to_qir import to_qir_str
 
 package = main.with_minimal_opt().compile(debug_mode=True)
-qir = to_qir_str(package)
+qir = to_qir_str(package, source_roots=[Path.cwd()])
 ```
 
 For the [CLI](../cli.md), write the package to a file.
@@ -57,7 +63,7 @@ Path("program.hugr").write_bytes(package.to_bytes())
 ```
 
 ```bash
-hugr-qir program.hugr -f llvm-ir -o program.ll
+hugr-qir program.hugr --source-root . -f llvm-ir -o program.ll
 ```
 
 Use minimal Guppy optimization to preserve attribution when the program calls

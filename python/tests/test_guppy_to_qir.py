@@ -49,7 +49,11 @@ def _convert_precompiled_guppy(
         if debug_mode
         else entrypoint.compile()
     )
-    qir = hugr_to_qir(package, output_format=OutputFormat.LLVM_IR)
+    qir = hugr_to_qir(
+        package,
+        output_format=OutputFormat.LLVM_IR,
+        source_roots=[GUPPY_EXAMPLES_DIR.parent],
+    )
     assert isinstance(qir, str)
     return qir
 
@@ -137,7 +141,8 @@ def test_direct_hugr_uses_single_file_debug_locations(*, as_bytes: bool) -> None
     package = single_file_panic.compile(debug_mode=True)
     with pytest.raises(ValueError, match="The program will panic at runtime") as error:
         hugr_to_qir(package.to_bytes() if as_bytes else package)
-    assert f"{__file__}:" in str(error.value)
+    assert f"At {__file__}:" in str(error.value)
+    assert "-->" not in str(error.value)
     assert "`debug_mode=True`" not in str(error.value)
     assert GUPPY_SOURCE_WARNING not in str(error.value)
 
@@ -150,7 +155,13 @@ def test_hugr_cli_falls_back_when_source_is_missing(tmp_path: Path) -> None:
     package = entrypoint.with_minimal_opt().compile(debug_mode=True)
     binary = tmp_path / "test.hugr"
     binary.write_bytes(package.to_bytes())
-    args = [str(binary)]
+    for options in ([], ["--source-root", str(GUPPY_EXAMPLES_DIR)]):
+        result = CliRunner().invoke(hugr_qir, [str(binary), *options])
+        assert result.exit_code == 1
+        assert f"At {source}:11" in result.output
+        assert "measure(qubit())" not in result.output
+
+    args = [str(binary), "--source-root", str(tmp_path)]
 
     with_source = CliRunner().invoke(hugr_qir, args)
     assert with_source.exit_code == 1, with_source.output

@@ -1,25 +1,35 @@
 from collections.abc import Callable
+from pathlib import Path
 
 from guppylang.defs import GuppyFunctionDefinition
+from hugr.debug_info import DICompileUnit
+from hugr.metadata import HugrDebugInfo
 from hugr.package import Package
 
 from ._hugr_qir import max_loop_unroll_default
 from .hugr_to_qir import to_qir_bytes, to_qir_str
 
 
-def _compile_entrypoint(entrypoint: Callable, *, debug_mode: bool) -> Package:
+def _compile_entrypoint(
+    entrypoint: Callable, *, debug_mode: bool
+) -> tuple[Package, list[Path]]:
     if not hasattr(entrypoint, "compile"):
         message = "Provided value for entrypoint is not a Guppy entrypoint"
         raise ValueError(message)
 
     assert isinstance(entrypoint, GuppyFunctionDefinition)  # noqa: S101
     if not debug_mode:
-        return entrypoint.compile()
+        return entrypoint.compile(), []
 
     package = entrypoint.with_minimal_opt().compile(debug_mode=True)
+    roots = set()
     for module in package.modules:
-        module[module.module_root].metadata["hugr-qir.guppy_minimal_opt"] = True
-    return package
+        metadata = module[module.module_root].metadata
+        metadata["hugr-qir.guppy_minimal_opt"] = True
+        unit = metadata.get(HugrDebugInfo)
+        if isinstance(unit, DICompileUnit):
+            roots.update(Path(file).parent for file in unit.file_table)
+    return package, sorted(roots)
 
 
 def guppy_to_qir_bytes(
@@ -40,8 +50,10 @@ def guppy_to_qir_bytes(
     :return: QIR bitcode as bytes.
     :raises ValueError: If HUGR-to-QIR conversion or QIR validation fails.
     """
+    package, roots = _compile_entrypoint(entrypoint, debug_mode=debug_mode)
     return to_qir_bytes(
-        _compile_entrypoint(entrypoint, debug_mode=debug_mode),
+        package,
+        source_roots=roots,
         validate_qir=validate_qir,
         max_loop_unroll=max_loop_unroll,
     )
@@ -65,8 +77,10 @@ def guppy_to_qir_str(
     :return: QIR as an LLVM IR string.
     :raises ValueError: If HUGR-to-QIR conversion or QIR validation fails.
     """
+    package, roots = _compile_entrypoint(entrypoint, debug_mode=debug_mode)
     return to_qir_str(
-        _compile_entrypoint(entrypoint, debug_mode=debug_mode),
+        package,
+        source_roots=roots,
         validate_qir=validate_qir,
         max_loop_unroll=max_loop_unroll,
     )

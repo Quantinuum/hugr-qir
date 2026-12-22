@@ -3,7 +3,7 @@ use std::fmt::{self, Write as _};
 use std::fs::File;
 use std::io::Read;
 use std::iter::successors;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use anyhow::Context as _;
@@ -303,7 +303,7 @@ impl GuppySourceLocations {
     }
 
     /// Render source excerpts with numbered references to Guppy standard library locations.
-    pub(crate) fn render(&self, error: &CompilationError) -> String {
+    pub(crate) fn render(&self, error: &CompilationError, source_roots: &[PathBuf]) -> String {
         let mut message = error.summary.clone();
         let mut excerpts = BTreeMap::<SourceReference<'_>, LineHighlights<'_>>::new();
         let mut fallback = BTreeMap::<Option<SourceReference<'_>>, BTreeSet<Annotation<'_>>>::new();
@@ -367,7 +367,7 @@ impl GuppySourceLocations {
             let mut positions: BTreeMap<_, _> = positions
                 .map(|((_, line), columns)| (line, columns))
                 .collect();
-            if let Some(source) = read_source(Path::new(file)) {
+            if let Some(source) = read_source(Path::new(file), source_roots) {
                 append_source_excerpt(&mut message, file, &source, &mut positions, &origins, error);
             }
             for (line, columns) in positions {
@@ -506,7 +506,19 @@ fn display_line(text: &str) -> String {
     display
 }
 
-fn read_source(path: &Path) -> Option<String> {
+fn read_source(path: &Path, roots: &[PathBuf]) -> Option<String> {
+    // Filenames in serialized HUGR are supplied by the producer.
+    if roots.is_empty() {
+        return None;
+    }
+    let path = path.canonicalize().ok()?;
+    if !roots
+        .iter()
+        .filter_map(|root| root.canonicalize().ok())
+        .any(|root| path.starts_with(root))
+    {
+        return None;
+    }
     let metadata = path.metadata().ok()?;
     if !metadata.is_file() || metadata.len() > MAX_SOURCE_BYTES {
         return None;
@@ -603,7 +615,7 @@ mod tests {
             "Code can panic with message: \"test\"",
         );
         assert_eq!(
-            sources.render(&error),
+            sources.render(&error, &[]),
             format!(
                 "The program may panic at runtime\n\n  Code can panic with message: \"test\"\n  Panic from the Guppy standard library [1]\n\n  Guppy standard library origins\n    [1] {file}:124\n\n  H2 does not support runtime panics."
             )
