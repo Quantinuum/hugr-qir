@@ -12,7 +12,7 @@ use crate::inkwell::values::{BasicValueEnum, CallSiteValue, Operand};
 /// Reject abort calls, reporting whether all control-flow paths lead to a panic.
 /// Messages are recovered from the HUGR runtime's preceding printf call. When
 /// optimization removed the message, report that explicitly rather than guessing.
-pub fn validate_no_panic(module: &Module) -> Result<()> {
+pub(super) fn validate_no_panic(module: &Module) -> Result<()> {
     let strings = module
         .get_globals()
         .filter_map(|global| {

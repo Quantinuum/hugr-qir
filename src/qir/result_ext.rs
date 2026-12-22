@@ -59,7 +59,7 @@ fn array_result_tag(tag: &str, type_tag: &str, index: usize) -> String {
 
 use super::QirCodegenExtension;
 impl QirCodegenExtension {
-    pub fn emit_result_op<'c, H: HugrView<Node = Node>>(
+    pub(super) fn emit_result_op<'c, H: HugrView<Node = Node>>(
         &self,
         context: &mut EmitFuncContext<'c, '_, H>,
         args: EmitOpArgs<'c, '_, ExtensionOp, H>,

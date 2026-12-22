@@ -11,14 +11,14 @@ use crate::inkwell::{
 };
 use crate::llvm_unroll::ensure_no_loops;
 
-pub(crate) struct RequiredOperationsCheck {
+pub(super) struct RequiredOperationsCheck {
     has_output: bool,
     has_measurement: bool,
 }
 
 impl RequiredOperationsCheck {
     /// Require recorded values and a quantum measurement in the optimized program.
-    pub fn validate_required(self) -> Result<()> {
+    pub(super) fn validate_required(self) -> Result<()> {
         if !self.has_output {
             return Err(CompilationError::new(
                 "Program records no output values. Add an output call with a scalar or a nonempty array.",
@@ -111,7 +111,7 @@ fn conditionally_selected_tag_error<'ctx>(
 /// every returning path. A user tag cannot be shared by scalar and array outputs.
 /// Remove unreachable recording calls so output sinking cannot make them live.
 /// Reject reachable loops. This must run before output-call sinking.
-pub(crate) fn validate_outputs(
+pub(super) fn validate_outputs(
     module: &Module,
     max_loop_unroll: usize,
 ) -> Result<RequiredOperationsCheck> {

@@ -8,7 +8,7 @@ use hugr_llvm::emit::{EmitFuncContext, EmitOpArgs};
 
 impl QirCodegenExtension {
     #[allow(non_snake_case)]
-    pub fn emit_tket_op<'c, H: HugrView<Node = Node>>(
+    pub(super) fn emit_tket_op<'c, H: HugrView<Node = Node>>(
         &self,
         context: &mut EmitFuncContext<'c, '_, H>,
         args: EmitOpArgs<'c, '_, ExtensionOp, H>,

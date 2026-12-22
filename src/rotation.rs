@@ -1,12 +1,9 @@
-#![allow(unused)]
 use anyhow::{Result, anyhow, bail};
 use hugr::Node;
-use hugr::builder::DataflowHugr;
-use hugr::builder::HugrBuilder;
 use hugr::llvm::CodegenExtension;
 use hugr::llvm::custom::CodegenExtsBuilder;
 use hugr::llvm::emit::{EmitFuncContext, EmitOpArgs, emit_value};
-use hugr::llvm::extension::{DefaultPreludeCodegen, PreludeCodegen};
+use hugr::llvm::extension::PreludeCodegen;
 use hugr::llvm::inkwell;
 use hugr::llvm::types::TypingSession;
 use inkwell::FloatPredicate;
@@ -27,22 +24,15 @@ const ROTATION_TYPE_ID: TypeName = TypeName::new_inline("rotation");
 /// A `RotationCodegenExtension` carries a `PCG`, which should impl
 /// [PreludeCodegen]. This is used to [PreludeCodegen::emit_panic] when lowering panicking ops.
 #[derive(Clone)]
-pub struct RotationCodegenExtension<PCG> {
+pub(super) struct RotationCodegenExtension<PCG> {
     prelude_codegen: PCG,
     from_halfturns_err: ConstError,
 }
 
 lazy_static! {
-    /// The error emitted when panicking in the lowering of
-    /// `tket2.rotation.from_halfturns_unchecked` by
-    /// [DEFAULT_ROTATION_EXTENSION].
-    pub static ref DEFAULT_FROM_HALFTURNS_ERROR: ConstError =
+    /// The default panic diagnostic for `from_halfturns_unchecked` on NaN or infinity.
+    static ref DEFAULT_FROM_HALFTURNS_ERROR: ConstError =
         ConstError::new(1, "tket2.rotation.from_halfturns_unchecked failed");
-
-    /// The codegen extension that is registered by
-    /// [CodegenExtsBuilder::add_default_rotation_extensions].
-    pub static ref DEFAULT_ROTATION_EXTENSION: RotationCodegenExtension<DefaultPreludeCodegen> =
-        RotationCodegenExtension::new(DefaultPreludeCodegen);
 }
 
 fn llvm_angle_type<'c>(ts: &TypingSession<'c, '_>) -> FloatType<'c> {
@@ -51,22 +41,11 @@ fn llvm_angle_type<'c>(ts: &TypingSession<'c, '_>) -> FloatType<'c> {
 
 impl<PCG: PreludeCodegen> RotationCodegenExtension<PCG> {
     /// Returns a new RotationCodegenExtension with the given [PreludeCodegen].
-    pub fn new(prelude_codegen: PCG) -> Self {
+    pub(super) fn new(prelude_codegen: PCG) -> Self {
         Self {
             prelude_codegen,
             from_halfturns_err: DEFAULT_FROM_HALFTURNS_ERROR.to_owned(),
         }
-    }
-
-    /// Returns a new RotationCodegenExtension the given `from_halfturns_err`.
-    ///
-    /// While lowering a `tket2.rotation.from_halfturns_unchecked` op we must
-    /// panic in some codepaths. This function allows customising the panic
-    /// message. The default panic message is [static@DEFAULT_FROM_HALFTURNS_ERROR].
-    #[allow(unused)]
-    pub fn with_from_halfturns_err(mut self, from_halfturns_err: ConstError) -> Self {
-        self.from_halfturns_err = from_halfturns_err;
-        self
     }
 
     /// returns (float, bool) where the float is the number of halfturns, or
@@ -214,7 +193,7 @@ impl<PCG: PreludeCodegen> CodegenExtension for RotationCodegenExtension<PCG> {
 #[cfg(test)]
 mod test {
 
-    use hugr::Node;
+    use hugr::builder::{DataflowHugr, HugrBuilder};
     use hugr::llvm::check_emission;
     use hugr::llvm::emit::test::SimpleHugrConfig;
     use hugr::llvm::extension::DefaultPreludeCodegen;
@@ -230,6 +209,11 @@ mod test {
     use tket::hugr::std_extensions::arithmetic::float_types::{ConstF64, float64_type};
 
     use super::*;
+
+    lazy_static! {
+        static ref DEFAULT_ROTATION_EXTENSION: RotationCodegenExtension<DefaultPreludeCodegen> =
+            RotationCodegenExtension::new(DefaultPreludeCodegen);
+    }
 
     #[rstest]
     #[case::default_prelude(0, DefaultPreludeCodegen)]
