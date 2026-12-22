@@ -1,4 +1,4 @@
-HUGR-QIR compilation failed: The compiler could not unroll a loop or recursion cycle.
+HUGR-QIR compilation failed: The compiler could not unroll a loop.
 
   The iteration count is unknown at compile time or exceeds the limit of 800.
 

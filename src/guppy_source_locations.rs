@@ -114,12 +114,25 @@ pub(crate) fn track_extension_sources(
 }
 
 impl GuppySourceLocations {
-    /// Show a matching recursive call chain or two distinct loop lines, prioritizing conditions.
-    pub(crate) fn refine_cycle(&self, hugr: &Hugr, error: &mut CompilationError) {
-        if let Some(chain) = recursion::call_cycle(hugr, error) {
-            self.annotate_recursion(error, chain);
-            return;
+    pub(crate) fn refine_cycle(hugr: &Hugr, error: &mut CompilationError, sources: Option<&Self>) {
+        match recursion::classify_cycle(hugr, error) {
+            Some(recursion::Cycle::Loop) => {
+                error.summary = "The compiler could not unroll a loop.".to_owned();
+            }
+            Some(recursion::Cycle::Recursion(chain)) => {
+                if let Some(sources) = sources {
+                    sources.annotate_recursion(error, chain);
+                }
+                return;
+            }
+            None => {}
         }
+        if let Some(sources) = sources {
+            sources.retain_loop_lines(error);
+        }
+    }
+
+    fn retain_loop_lines(&self, error: &mut CompilationError) {
         let mut lines = BTreeSet::new();
         error.sites.retain_mut(|(site, _)| {
             let Some(location) = site.and_then(|id| self.locations.get(id.0)) else {

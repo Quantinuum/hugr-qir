@@ -406,12 +406,13 @@ impl CompileArgs {
         {
             return Err(diagnostic);
         }
-        if suggest_debug_mode
-            && let Some(diagnostic) = error
-                .downcast_mut::<CompilationError>()
-                .filter(|error| error.has_source_site)
-        {
-            diagnostic.add_note(GUPPY_DEBUG_HINT);
+        if let Some(diagnostic) = error.downcast_mut::<CompilationError>() {
+            if diagnostic.kind == DiagnosticKind::Cycle {
+                GuppySourceLocations::refine_cycle(hugr, diagnostic, None);
+            }
+            if suggest_debug_mode && diagnostic.has_source_site {
+                diagnostic.add_note(GUPPY_DEBUG_HINT);
+            }
         }
         Err(error)
     }
@@ -497,7 +498,7 @@ impl CompileArgs {
         if let (Some(expected), Some(_)) = (expected, original_expected) {
             let mut enriched = expected.clone();
             if enriched.kind == DiagnosticKind::Cycle {
-                sources.refine_cycle(hugr, &mut enriched);
+                GuppySourceLocations::refine_cycle(hugr, &mut enriched, Some(sources));
             }
             if let Some(location) = location {
                 if enriched.sites.is_empty() {

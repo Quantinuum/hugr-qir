@@ -260,6 +260,7 @@ def test_loop_inside_recursive_function(tmp_path: Path) -> None:
     message = compilation_failure(
         guppy_to_qir_str, _entrypoint(source), debug_mode=True
     )
+    assert "The compiler could not unroll a loop." in message
     assert "while measure(qubit()).read():" in message
     assert "^ Loop exit condition." in message
     assert "Call cycle" not in message

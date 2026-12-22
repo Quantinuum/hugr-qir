@@ -13,6 +13,11 @@ pub(super) struct Call {
     site: SourceLocationId,
 }
 
+pub(super) enum Cycle {
+    Loop,
+    Recursion(Vec<Call>),
+}
+
 // A recursive function may also contain an ordinary loop. Only infer recursion
 // from a surviving operation if its own HUGR block cannot loop back to it.
 fn in_loop(hugr: &Hugr, node: Node) -> bool {
@@ -40,10 +45,16 @@ fn in_loop(hugr: &Hugr, node: Node) -> bool {
     false
 }
 
-pub(super) fn call_cycle(hugr: &Hugr, error: &CompilationError) -> Option<Vec<Call>> {
+pub(super) fn classify_cycle(hugr: &Hugr, error: &CompilationError) -> Option<Cycle> {
     // HUGR keeps recursive calls even when LLVM lowers them to branches.
+    if !hugr.nodes().any(|node| {
+        let op = hugr.get_optype(node);
+        op.is_call() || op.is_call_indirect()
+    }) {
+        return Some(Cycle::Loop);
+    }
     let sites: HashSet<_> = error.sites.iter().filter_map(|(id, _)| *id).collect();
-    if sites.is_empty() || !hugr.nodes().any(|n| hugr.get_optype(n).is_call()) {
+    if sites.is_empty() {
         return None;
     }
     let mut matched = hugr.nodes().filter(|&node| {
@@ -54,7 +65,7 @@ pub(super) fn call_cycle(hugr: &Hugr, error: &CompilationError) -> Option<Vec<Ca
         .find(|&n| hugr.get_optype(n).is_call())
         .or_else(|| matched.next())?;
     if in_loop(hugr, anchor) {
-        return None;
+        return Some(Cycle::Loop);
     }
     let start = successors(hugr.get_parent(anchor), |&n| hugr.get_parent(n))
         .find(|&n| hugr.get_optype(n).is_func_defn())?;
@@ -72,7 +83,7 @@ pub(super) fn call_cycle(hugr: &Hugr, error: &CompilationError) -> Option<Vec<Ca
         current = owner;
         if current == start {
             chain.reverse();
-            return Some(chain);
+            return Some(Cycle::Recursion(chain));
         }
     }
 }

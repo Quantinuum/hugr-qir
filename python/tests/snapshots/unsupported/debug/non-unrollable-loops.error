@@ -1,4 +1,4 @@
-HUGR-QIR compilation failed: The compiler could not unroll a loop or recursion cycle.
+HUGR-QIR compilation failed: The compiler could not unroll a loop.
 
   --> guppy_examples/guppy-features/unsupported/non-unrollable-loops.py:11:14
    |
